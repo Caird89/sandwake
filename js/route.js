@@ -46,7 +46,7 @@ export function thin(rows, most) {
 }
 
 // `turn` is how far round this table's zero sits, `mirror` whether it draws the other way about.
-export function toPoints(rows, { turn = 60, mirror = true, most = 0 } = {}) {
+export function toPoints(rows, { turn = 0, mirror = false, most = 0 } = {}) {
   const points = [], put = (a, r) => points.push([((Math.round(a) % TURN) + TURN) % TURN, r]);
   let lastA = 0, lastR = 0, lastRaw = null;
   for (const [t, rho] of thin(rows, most)) {

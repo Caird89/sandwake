@@ -1,7 +1,7 @@
 // What stays on the phone: names and pictures of patterns, my own pictures and messages,
 // the diary, and the settings. The table itself knows patterns only by number.
 const SETTINGS = 'sandwake-settings';
-const FIRST = { rotationDeg: 60, reverseWinding: true, maxPoints: 24000, lastBrightness: 60 };
+const FIRST = { rotationDeg: 0, reverseWinding: false, maxPoints: 60000, lastBrightness: 60 };
 export const OWN_FROM = 50000, OWN_TO = 65535;             // numbers the maker's own app leaves alone
 
 let opened = null;
@@ -40,7 +40,7 @@ export function writeSettings(all) { try { localStorage.setItem(SETTINGS, JSON.s
 
 // ---- backup. Everything in one file. Files from the earlier app hold the same things.
 const KINDS = ['sandwake-backup', 'drift-studio-library'];
-const PASSING = ['eve', 'drawing', 'run', 'calm'];         // what is going on right now, not something to bring back
+const PASSING = ['eve', 'drawing', 'run', 'calm', 'lastSpeed', 'lastBrightness'];   // how things stand right now, not something to bring back
 const aPicture = v => typeof v === 'string' && /^(data:image\/(jpeg|webp|png);base64,|\.\/gallery\/)/.test(v);
 export async function bundle() {
   const settings = readSettings();
