@@ -69,6 +69,17 @@
           <button class="btn" id="btnEveSet">Change</button>
         </div>
       </div>
+      <div class="card plain" id="mornCard">
+        <div class="toggle"><div><b>Picture for the morning</b><div class="tiny">Drawn while you sleep, ready when you get up.</div></div><button class="sw" id="swMorn"></button></div>
+        <div class="note" id="mornMissed" style="color:var(--red)"></div>
+        <div id="mornBox" class="hidden">
+          <button class="mornpick" id="btnMornPick"><img id="mornPic" alt=""><b id="mornName"></b><span>Change</span></button>
+          <label class="fld"><span>Ready by</span><input type="time" id="mornAt" value="07:30"></label>
+          <div class="toggle"><div><b>Every morning</b></div><button class="sw" id="swMornDaily"></button></div>
+          <div class="toggle"><div><b>Light on at that time</b><div class="tiny">If Evening or Sleep now turned it off</div></div><button class="sw" id="swMornLight"></button></div>
+          <div class="note" id="mornNote" style="margin-top:6px"></div>
+        </div>
+      </div>
       <div class="card plain" id="napCard">
         <div class="toggle"><div><b>Sleep now</b><div class="tiny">Light off, ball stopped, quiet. For when you leave the room.</div></div>
           <button class="btn" id="btnNap">Sleep</button></div>
@@ -376,6 +387,21 @@
         <div class="state" id="setState">Not connected</div>
         <label class="fld"><span>What do you call it?</span><input type="text" id="tableName" maxlength="16" placeholder="Living room"></label>
         <div class="row"><button class="btn primary grow" id="btnReconnect">Connect</button><button class="btn ghost grow" id="btnDisconnect">Disconnect</button></div>
+      </div>
+      <div class="card plain">
+        <div class="toggle"><div><b>Tell me when a picture is finished</b><div class="tiny">A buzz and a message, while Sandwake is open or behind other apps. Quiet at night.</div></div><button class="sw" id="swBuzz"></button></div>
+      </div>
+      <div class="card plain">
+        <h2>Phone and computer together</h2>
+        <div id="shareNone" class="note hidden">This browser cannot do this. Back up here and restore on the other one instead.</div>
+        <div id="shareNew">
+          <div class="note" style="margin-bottom:12px">Both can keep the same names, pictures, messages and diary, through one file in a folder they both reach, like OneDrive, Dropbox or Google Drive. Make the file on one, then open it on the other.</div>
+          <div class="row"><button class="btn grow" id="btnShareMake">Make the file</button><button class="btn ghost grow" id="btnShareOpen">Open one I made</button></div>
+        </div>
+        <div id="shareHave" class="hidden">
+          <div class="note" id="shareWhen" style="margin-bottom:12px"></div>
+          <div class="row"><button class="btn primary grow" id="btnShare">Match them up</button><button class="btn ghost" id="btnShareStop">Stop</button></div>
+        </div>
       </div>
       <div class="card plain">
         <h2>Backup</h2>

@@ -6,11 +6,11 @@
 import { say, LIST_ROOM, NAME_ROOM, plainName, rgbOf, hexOf } from './words.js';
 import { readTrack, toPoints, pack, unpack } from './route.js';
 import { Deck } from './deck.js';
-import { patterns, use, freeNumber, OWN_FROM, OWN_TO, readSettings, writeSettings, bundle, unbundle, earlierApp } from './keep.js';
+import { patterns, use, freeNumber, OWN_FROM, OWN_TO, readSettings, writeSettings, bundle, unbundle, earlierApp, gone, linkedFile, linkFile, matchUp, SHARED } from './keep.js';
 import { SHAPES, drawShape, fromSVG, fromPhoto } from './shapes.js';
 import { MSG } from './letters.js';
 
-const BUILD = '20261230-wake4';
+const BUILD = '20261230-fun1';
 const $ = q => document.querySelector(q), $$ = q => [...document.querySelectorAll(q)];
 const sleep = ms => new Promise(ok => setTimeout(ok, ms));
 const count = n => n.toLocaleString();
@@ -25,7 +25,7 @@ const chosen = new Set(); let choosing = false;    // ticking several on the Pat
 let work = { source: 'generator', sourceName: '', rows: null, points: null, busy: false };
 let stopper = null;                                // cancels the upload that is running
 const known = slot => shelf.find(q => q.slot === slot);
-function keep(change) { Object.assign(settings, change); writeSettings(settings); }
+function keep(change) { Object.assign(settings, change, SHARED.some(k => k in change) ? { sharedAt: Date.now() } : null); writeSettings(settings); }
 
 // ======== the frame around it all
 
@@ -150,7 +150,7 @@ $('#tableName').addEventListener('change', () => { keep({ tableName: $('#tableNa
 // unfinished. While the phone is running the light or an evening it also tries from
 // the background.
 let rejoinTries = 0, rejoinId = 0;
-const mustRejoin = () => Boolean(settings.eve?.on || settings.pulse || settings.run);
+const mustRejoin = () => Boolean(settings.eve?.on || settings.pulse || settings.run || mornSoon());
 async function rejoin() {
   const id = ++rejoinId;
   if (deck.chosenOff || deck.online || (document.hidden && !mustRejoin())) return;
@@ -481,7 +481,7 @@ drawWheel();
 function renderFavs() {
   const wrap = $('#favs');
   wrap.innerHTML = '';
-  const saveFavs = () => { try { localStorage.setItem(FAV_KEY, JSON.stringify(favs)); } catch {} };
+  const saveFavs = () => { try { localStorage.setItem(FAV_KEY, JSON.stringify(favs)); } catch {} keep({ sharedAt: Date.now() }); };
   [...PRESETS, ...favs].forEach((hex, i) => {
     const slot = i - PRESETS.length;
     const b = document.createElement('button');
@@ -625,7 +625,7 @@ function tick(ms, strict = true) {
   });
 }
 function keepAwake(on) {
-  if (settings.eve?.on || settings.run) on = true;
+  if (settings.eve?.on || settings.run || mornSoon()) on = true;
   else if (settings.back === false) on = false;
   if (!on) { try { hum?.stop(); } catch { /* not started */ } hum = null; return; }
   openAudio();
@@ -1188,6 +1188,7 @@ function slotSheet(slot) {
     button(box, 'Play', 'primary', () => { shut(); playSlot(slot); }).disabled = !deck.online;
     // The table never sends the path of the patterns it came with, so for those a photo is the picture.
     if (!rec?.geometry) button(box, rec?.thumb ? 'Change photo' : 'Add photo', 'ghost', () => choosePhoto(slot, rec, shut));
+    if (here && rec) button(box, 'Have it ready in the morning', 'ghost', () => { shut(); go('evening'); mornArm({ slot, on: true, open: true }); $('#mornCard').scrollIntoView({ block: 'center' }); });
     button(box, 'Rename', 'ghost', () => renameSlot(slot));
     if (rec?.geometry) button(box, 'Open in Studio', 'ghost', () => {
       shut();
@@ -1197,7 +1198,7 @@ function slotSheet(slot) {
       showTray(); showSize(); freeButtons();
     });
     button(box, 'Delete from table', 'danger', () => { shut(); eraseSlot(slot); }).disabled = !here || !deck.online || work.busy;
-    if (rec) button(box, 'Forget its name and picture', 'ghost', async () => { shut(); await patterns.drop(slot); await readShelf(); drawSlots(); hint('Forgotten on this phone'); });
+    if (rec) button(box, 'Forget its name and picture', 'ghost', async () => { shut(); await patterns.drop(slot); gone(settings, `p:${slot}`); keep({}); await readShelf(); drawSlots(); hint('Forgotten on this device'); });
   });
 }
 function renameSlot(slot) {
@@ -1217,7 +1218,7 @@ async function eraseSlot(slot) {
     const heard = await deck.erase(slot);
     // The table raises a fault when a playlist reaches a pattern that is gone.
     for (const { name, ids } of [...deck.lists]) { const left = ids.filter(i => i !== slot); if (left.length && left.length < ids.length) await deck.saveList(name, left); }
-    if (slot >= OWN_FROM) { await patterns.drop(slot); await readShelf(); }
+    if (slot >= OWN_FROM) { await patterns.drop(slot); gone(settings, `p:${slot}`); keep({}); await readShelf(); }
     if (settings.lastSlot === slot) keep({ lastSlot: 0 });
     renderMine();
     hint(heard ? 'Deleted from the table' : 'Asked the table to delete it');
@@ -1248,7 +1249,7 @@ function choosePhoto(slot, rec, done) {
       // The same photo goes in the diary, on the day this was last drawn.
       if (!deck.now?.id && settings.lastSlot === slot) await addDay(slot).catch(() => {});
       const day = (await allDays()).find(d => d.slot === slot && Date.now() - d.id < 36 * 3600000);
-      if (day) { day.photo = await readPhoto(file); await diaryTx('readwrite', st => st.put(day)); showDiary(); }
+      if (day) { day.photo = await readPhoto(file); await diaryTx('readwrite', st => st.put({ ...day, at: Date.now() })); showDiary(); }
     } catch (e) { hint('Could not read that photo', true); }
   });
   pick.click();
@@ -1342,7 +1343,7 @@ onmessage=async e=>{const s=liveSand(380),p=e.data;for(let i=0;i<p.length;i+=2)s
       const sand = await new Promise((ok, no) => { w.onmessage = e => ok(e.data); w.onerror = () => no(new Error('no sand')); w.postMessage(Float32Array.from(pathOf(q).xy)); });
       const now = await patterns.one(q.slot);
       q.sand = sand;
-      if (now) await patterns.put({ ...now, sand });
+      if (now) await patterns.put({ ...now, sand }, now.updated);
       const tile = $(`#slotGrid .tile[data-slot="${q.slot}"]`), old = tile?.querySelector('img,canvas');
       if (old && picOf(q) === sand) { const i = document.createElement('img'); i.alt = ''; i.src = sand; old.replaceWith(i); }
       await sleep(60);
@@ -1824,7 +1825,7 @@ function watchFinish(s) {
     if (was?.slot === s.id && p < was.p - 2000) ended(was, now);        // the same one, started over
     seenNow = { slot: s.id, p, at: now };
     if (!was || was.slot !== s.id || now - seenSave > 20000 || p < was.p) { seenSave = now; keep({ drawing: seenNow }); }
-  } else if (was && !s.id) { ended(was, now); seenNow = null; keep({ drawing: null }); }
+  } else if (was && !s.id) { ended(was, now); if (was.p >= 9300) buzz(was.slot); seenNow = null; keep({ drawing: null }); }
 }
 // Finished, or skipped? Nearly done when last seen counts, and so does having had
 // enough time since then at the pace it needs even at full speed.
@@ -1852,7 +1853,7 @@ $('#diaryPhoto').addEventListener('change', async () => {
     if (!d) return;
     while (id === null && days.some(x => x.id === d.id)) d.id++;
     d.photo = photo;
-    await diaryTx('readwrite', st => st.put(d));
+    await diaryTx('readwrite', st => st.put({ ...d, at: Date.now() }));
     await showDiary();
     if (id === null) daySheet(d); else hint('Photo added');
   } catch (e) { oops(e); }
@@ -1886,7 +1887,7 @@ function daySheet(d) {
       <button class="btn ghost full danger" id="dyDel">Remove from the diary</button>`;
     const src = d.photo || d.img; $('#dyPic').classList.toggle('hidden', !src); if (src) $('#dyPic').src = src;
     $('#dyName').value = d.name; $('#dyNote').value = d.note || '';
-    const keep = async o => { Object.assign(d, o); await diaryTx('readwrite', st => st.put(d)); showDiary(); };
+    const keep = async o => { Object.assign(d, o); await diaryTx('readwrite', st => st.put({ ...d, at: Date.now() })); showDiary(); };
     $('#dyName').addEventListener('change', e => keep({ name: e.target.value.trim() || d.name }));
     $('#dyNote').addEventListener('change', e => keep({ note: e.target.value.trim() }));
     $('#dyPhoto').textContent = d.photo ? 'Change the photo' : 'Add a photo';
@@ -1895,7 +1896,7 @@ function daySheet(d) {
     $('#dyDel').addEventListener('click', async () => {
       shut();
       if (!await sure('Remove this day?', `\u201c${d.name}\u201d and its photo will be removed from the diary.`, 'Remove')) return;
-      await diaryTx('readwrite', st => st.delete(d.id)); showDiary();
+      await diaryTx('readwrite', st => st.delete(d.id)); gone(settings, `d:${d.id}`); keep({}); showDiary();
     });
   });
 }
@@ -2281,7 +2282,7 @@ function loadGallery() {
 // ---- my pictures. Personal designs, kept in this browser only: the app's web
 // page is public, so these are added from a file and never uploaded anywhere.
 const mineTx = (mode, fn) => use('pictures', mode, fn);
-const mineAll = () => mineTx('readonly', b => b.getAll()), minePut = it => mineTx('readwrite', b => b.put(it));
+const mineAll = () => mineTx('readonly', b => b.getAll()), minePut = it => mineTx('readwrite', b => b.put({ ...it, at: Date.now() }));
 async function renderMine() {
   let items = [];
   try { items = await mineTx('readonly', st => st.getAll()); } catch { /* shown as empty */ }
@@ -2685,7 +2686,7 @@ function designSheet(it) {
   panel(it.name, body => {
     body.innerHTML = '<img alt="" style="display:block;width:100%;max-width:340px;margin:0 auto 12px;border-radius:14px"><div class="note" style="margin-bottom:14px"></div><button class="btn primary full" style="margin-bottom:8px"></button><button class="btn ghost full">Just open it in Studio</button>';
     body.querySelector('img').src = it.img || `./gallery/${it.id}.jpg`;
-    body.querySelector('.note').textContent = `Takes about ${it.minutes} minutes and clears whatever is on the sand now. Turn Loop and Random off if you want it to stay.`;
+    body.querySelector('.note').textContent = `Takes about ${it.minutes} minutes and clears whatever is on the sand now. It stays in the sand when it is done.`;
     const [go, open] = body.querySelectorAll('button');
     const ready = deck.online && !work.busy;
     // Already uploaded: play that copy rather than filling another slot.
@@ -2700,8 +2701,8 @@ function designSheet(it) {
       const rm = document.createElement('button');
       rm.className = 'btn ghost full danger';
       rm.style.marginTop = '8px';
-      rm.textContent = 'Remove from this phone';
-      rm.addEventListener('click', async () => { shut(); await mineTx('readwrite', st => st.delete(it.id)); renderMine(); });
+      rm.textContent = 'Remove from this device';
+      rm.addEventListener('click', async () => { shut(); await mineTx('readwrite', st => st.delete(it.id)); gone(settings, `m:${it.id}`); keep({}); renderMine(); });
       body.appendChild(rm);
     }
   });
@@ -2859,7 +2860,7 @@ $('#btnCancelUp').addEventListener('click', () => { stopper?.abort(); hint('Canc
 
 const showBackup = () => {
   $('#backupWhen').textContent = settings.lastBackup
-    ? `Last backup on this phone: ${new Date(settings.lastBackup).toLocaleDateString([], { month: 'long', day: 'numeric', year: 'numeric' })}.` : 'Not backed up yet.';
+    ? `Last backup on this device: ${new Date(settings.lastBackup).toLocaleDateString([], { month: 'long', day: 'numeric', year: 'numeric' })}.` : 'Not backed up yet.';
 };
 showBackup();
 const saveAs = (name, blob) => { const a = make('a', { href: URL.createObjectURL(blob), download: name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
@@ -2891,6 +2892,185 @@ earlierApp().then(old => {
   $('#moveInSays').textContent = `Drift Studio on this phone has ${old.patterns.length} patterns, ${old.pictures.length} pictures and messages and ${old.diary.length} diary days. This copies them here and leaves Drift Studio as it is.`;
   press('#btnMoveIn', async () => { $('#btnMoveIn').disabled = true; await bringIn(old); });
 }).catch(() => {});
+
+// ======== how long a picture takes. The first guess comes from the length of the line;
+// after that the table teaches the app, picture by picture.
+const lengthOf = rec => {
+  if (!rec?.geometry) return 0;
+  const { xy } = pathOf(rec);
+  let sum = 0;
+  for (let i = 2; i < xy.length; i += 2) sum += Math.hypot(xy[i] - xy[i - 2], xy[i + 1] - xy[i - 1]);
+  return sum;
+};
+const motorAt = pct => (30 + .45 * pct) / 75;          // 1 at full speed
+function minutesFor(slot, pct) {
+  const own = settings.took?.[slot], length = own ? 0 : lengthOf(known(slot));
+  return (own || (length ? length * (settings.pace || .27) : 90)) / motorAt(pct);
+}
+let timing = null;
+function watchTime(s) {
+  const p = s.done ?? 0, now = Date.now();
+  if (s.motion === 1 && s.id) {
+    if (!timing || timing.id !== s.id || p < timing.p) timing = p < 400 ? { id: s.id, speed: s.speed, from: now, p } : null;
+    else if (timing.speed !== s.speed || now - timing.seen > 120000) { timing = null; return; }
+    if (timing) { timing.p = p; timing.seen = now; }
+  } else if (s.id) timing = null;                       // paused: the clock is no use now
+  else if (timing) {
+    const t = timing; timing = null;
+    if (t.p < 9500) return;
+    const full = (now - t.from) / 60000 * motorAt(t.speed), length = lengthOf(known(t.id));
+    if (full < 1) return;
+    keep({ took: { ...settings.took, [t.id]: Math.round(full * 10) / 10 }, ...(length > 20 ? { pace: ((settings.pace || full / length) + full / length) / 2 } : {}) });
+  }
+}
+deck.addEventListener('now', e => watchTime(e.detail));
+
+// ======== a picture for the morning. Drawn while everyone sleeps and ready at a set
+// time. The table cannot do this alone, so this phone has to be on and near it.
+const MORN = { slot: 0, at: '07:30', daily: false, light: true, on: false, next: 0 };
+const morn = () => ({ ...MORN, ...settings.morn });
+const setMorn = o => { keep({ morn: { ...morn(), ...o } }); showMorn(); };
+function nextTime(at, after = Date.now()) {
+  const [h, m] = at.split(':').map(Number), d = new Date(after);
+  d.setHours(h, m, 0, 0);
+  if (d <= after) d.setDate(d.getDate() + 1);
+  return +d;
+}
+const mornSpeed = () => settings.eve?.before?.speed ?? settings.lastSpeed ?? 100;
+// A little early, because a finished picture waits and a late one is a disappointment.
+const mornStart = m => m.next - (minutesFor(m.slot, mornSpeed()) * 1.12 + 2) * 60000;
+const mornSoon = () => Boolean(settings.morn?.on && settings.morn.next - Date.now() < 14 * 3600000);
+function showMorn() {
+  const m = morn(), box = $('#mornBox'), rec = known(m.slot), pic = picOf(rec);
+  flip($('#swMorn'), m.on);
+  box.classList.toggle('hidden', !m.on && !m.open);
+  $('#mornPic').classList.toggle('hidden', !pic); if (pic) $('#mornPic').src = pic;
+  $('#mornName').textContent = m.slot ? nameOf(m.slot) : 'Choose a picture';
+  if (document.activeElement !== $('#mornAt')) $('#mornAt').value = m.at;
+  flip($('#swMornDaily'), m.daily); flip($('#swMornLight'), m.light);
+  const from = m.slot && m.next ? mornStart(m) : 0;
+  $('#mornNote').textContent = !m.slot ? 'Pick what you want to wake up to.'
+    : !m.on ? ''
+    : m.drawing ? `Drawing now, ready by ${clock(m.next)}.`
+    : `${from < Date.now() ? 'Starts as soon as the table is free' : `Starts about ${clock(from)}`}, ready by ${clock(m.next)}. Leave the phone charging near the table with Sandwake open or behind other apps. It clears whatever is in the sand.`;
+  $('#mornMissed').textContent = m.missed || '';
+}
+async function mornDraw(m) {
+  // Whatever was paused for the night makes way, and the light stays as it is.
+  const dark = Boolean(settings.eve?.before) && !settings.eve.on;
+  stopRun();
+  if (dark) keep({ eve: { ...settings.eve, before: { ...settings.eve.before, playing: undefined } } });
+  await deck.speed(mornSpeed());
+  const took = await deck.draw(m.slot);
+  if (took === false) throw new Error('the table did not start it');
+  await deck.carryOn(false);
+  if (dark) await deck.ask(say.lamp(0), 'stay dark');
+  setMorn({ drawing: true, missed: '' });
+}
+let mornLooping = false;
+async function mornLoop() {
+  if (mornLooping) return;
+  mornLooping = true;
+  let tries = 0, hummed = false;
+  while (settings.morn?.on) {
+    const m = morn(), now = Date.now();
+    if (!hummed && mornSoon()) { hummed = true; try { keepAwake(true); } catch { /* needs a tap first */ } }
+    if (now >= m.next) {
+      const late = now - m.next > 40 * 60000, dark = Boolean(settings.eve?.before) && !settings.eve.on;
+      if (m.drawing && !late && m.light && dark && deck.online) { try { await eveRestore(settings.eve.before); showEve(); } catch (e) { deck.note('MORNING', e.message); } }
+      const missed = m.drawing ? '' : `${nameOf(m.slot)} was not drawn for ${clock(m.next)}. ${late ? 'The phone paused Sandwake overnight.' : m.why || 'The table could not be reached.'}`;
+      setMorn({ drawing: false, why: '', missed, on: m.daily, next: m.daily ? nextTime(m.at) : 0 });
+      tries = 0; hummed = false;
+    } else if (!m.drawing && now >= mornStart(m) && tries < 4) {
+      if (!deck.online || !deck.ready || work.busy) { if (!deck.online) m.why !== 'The table was not connected.' && setMorn({ why: 'The table was not connected.' }); }
+      else if (!deck.slots.includes(m.slot)) { tries = 9; setMorn({ why: 'That picture is not on the table any more.' }); }
+      else if (settings.eve?.on) { /* the evening goes first */ }
+      else { tries++; try { await mornDraw(m); } catch (e) { deck.note('MORNING', e.message); setMorn({ why: `${e.message[0].toUpperCase()}${e.message.slice(1)}.` }); } }
+    }
+    showMorn();
+    await tick(15000, false);
+  }
+  mornLooping = false;
+  if (!settings.eve?.on && !settings.pulse && !settings.run) keepAwake(false);
+}
+function mornArm(change = {}) {
+  const m = { ...morn(), ...change };
+  if (m.on && !m.slot) { setMorn({ ...change, on: false, open: true }); mornPick(); return; }
+  setMorn({ ...change, next: m.on ? nextTime(m.at) : 0, drawing: false, missed: '', why: '' });
+  if (m.on) { keepAwake(true); mornLoop(); }
+}
+function mornPick() {
+  panel('What do you want to wake up to?', box => {
+    const all = (deck.slots.length ? deck.slots : shelf.map(q => q.slot)).slice().sort((a, b) => b - a);
+    if (!all.length) { remark(box, 'Connect to the table first, so I can see what is on it.'); return; }
+    const grid = make('div', { className: 'grid' });
+    grid.append(...all.map(slot => {
+      const pic = picOf(known(slot)), t = make('button', { className: 'tile' }, pic ? make('img', { src: pic, alt: '', loading: 'lazy' }) : make('div', { className: 'ph', textContent: slot }), make('div', { className: 'meta' }, make('div', { className: 'nm', textContent: nameOf(slot) })));
+      t.addEventListener('click', () => { shut(); mornArm({ slot, on: true, open: true }); });
+      return t;
+    }));
+    box.append(grid);
+  });
+}
+$('#swMorn').addEventListener('click', () => { const on = !morn().on; mornArm({ on, open: on }); });
+$('#btnMornPick').addEventListener('click', mornPick);
+$('#mornAt').addEventListener('change', e => { if (e.target.value) mornArm({ at: e.target.value }); });
+$('#swMornDaily').addEventListener('click', () => setMorn({ daily: !morn().daily }));
+$('#swMornLight').addEventListener('click', () => setMorn({ light: !morn().light }));
+setTimeout(() => { showMorn(); if (settings.morn?.on) mornLoop(); }, 0);
+
+// ======== a nudge when a picture is finished and waiting
+onFlip($('#swBuzz'), Boolean(settings.buzz), async on => {
+  if (on && 'Notification' in window && Notification.permission === 'default') await Notification.requestPermission();
+  if (on && 'Notification' in window && Notification.permission === 'denied') { flip($('#swBuzz'), false); hint('Notifications are blocked for Sandwake in your browser settings', true); return; }
+  keep({ buzz: on });
+  if (on) { try { navigator.vibrate?.(120); } catch { /* no motor */ } keepAwake(true); }
+});
+async function buzz(slot) {
+  if (!settings.buzz || settings.morn?.drawing || settings.eve?.before) return;      // not while people sleep
+  const words = `${nameOf(slot)} is finished`;
+  try { navigator.vibrate?.([180, 90, 180]); } catch { /* no motor */ }
+  if (!document.hidden) { hint(words); return; }
+  try { await (await navigator.serviceWorker.ready).showNotification(words, { body: 'It is waiting in the sand.', icon: 'logo-192.png', tag: 'sandwake-done' }); } catch (e) { deck.note('BUZZ', e.message); }
+}
+
+// ======== one shared file for two devices, in a folder that both can reach
+const canShare = 'showOpenFilePicker' in window;
+const KIND = { types: [{ description: 'Sandwake shared file', accept: { 'application/json': ['.json'] } }] };
+async function showShare() {
+  const file = canShare ? await linkedFile() : null;
+  $('#shareNone').classList.toggle('hidden', canShare);
+  $('#shareNew').classList.toggle('hidden', !canShare || Boolean(file)); $('#shareHave').classList.toggle('hidden', !file);
+  $('#shareWhen').textContent = file ? `${file.name}, ${settings.lastShare ? `last matched ${new Date(settings.lastShare).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}` : 'not matched yet'}` : '';
+}
+let sharing = false;
+async function share(quiet = false) {
+  if (sharing) return;
+  const file = await linkedFile();
+  if (!file) return;
+  sharing = true; $('#btnShare').disabled = true;
+  try {
+    const may = quiet ? await file.queryPermission?.({ mode: 'readwrite' }) : await file.requestPermission?.({ mode: 'readwrite' });
+    if (may !== undefined && may !== 'granted') { if (!quiet) hint('Sandwake needs to be allowed to change that file', true); return; }
+    if (!quiet) hint('Matching the two\u2026');
+    const got = await matchUp(file, { favs, isPicture, isDay });
+    settings = readSettings(); hearts.clear(); (settings.hearts || []).forEach(h => hearts.add(h));
+    keep({ lastShare: Date.now() });
+    if (got.colours) { favs = got.colours; localStorage.setItem(FAV_KEY, JSON.stringify(favs)); }
+    await readShelf(); drawSlots(); renderMine(); showDiary(); renderLists();
+    if (!quiet || got.in) hint(got.in || got.out ? `${got.in} came in, ${got.out} went out` : 'Both are already the same');
+  } catch (e) { if (!quiet) oops(e); else deck.note('SHARE', e.message); }
+  finally { sharing = false; $('#btnShare').disabled = false; showShare(); }
+}
+const pickShare = (how) => async () => {
+  try { await linkFile(how === 'new' ? await window.showSaveFilePicker({ ...KIND, suggestedName: 'Sandwake shared.json' }) : (await window.showOpenFilePicker(KIND))[0]); await share(); }
+  catch (e) { if (e.name !== 'AbortError') oops(e); }
+};
+$('#btnShareMake').addEventListener('click', pickShare('new'));
+$('#btnShareOpen').addEventListener('click', pickShare('open'));
+$('#btnShare').addEventListener('click', () => share());
+$('#btnShareStop').addEventListener('click', async () => { await linkFile(null); showShare(); });
+setTimeout(() => showShare().then(() => share(true)).catch(() => {}), 1500);
 
 // ======== starting up
 

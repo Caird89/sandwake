@@ -1,6 +1,6 @@
 // Keeps a copy so the app opens without internet. Online it always takes the newest file,
 // so nobody is stuck on an old version. Other apps' copies on this address are left alone.
-const BUILD = '20261230-wake4', MINE = 'sandwake-', SHELF = MINE + BUILD;
+const BUILD = '20261230-fun1', MINE = 'sandwake-', SHELF = MINE + BUILD;
 const CORE = ['./', 'style.css', 'app.webmanifest', 'logo.svg', ...['app', 'deck', 'words', 'route', 'shapes', 'letters', 'keep'].map(n => `js/${n}.js`),
   'fonts/ComicRelief-Bold.ttf', 'sounds/heart-stethoscope.wav', 'sounds/heart-close.wav', 'gallery/index.json'];
 
@@ -25,3 +25,5 @@ onfetch = e => {
     }
   })());
 };
+// A tap on "finished" brings the app forward.
+onnotificationclick = e => { e.notification.close(); e.waitUntil((async () => { const open = await clients.matchAll({ type: 'window', includeUncontrolled: true }), here = open.find(c => c.url.startsWith(registration.scope)); return here ? here.focus() : clients.openWindow('./'); })()); };
