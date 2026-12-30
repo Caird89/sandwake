@@ -13,7 +13,7 @@ An app for HoMedics Drift sand tables, over Bluetooth. There is no account and n
 - **Light:** any colour, fading, breathing, a heartbeat, or following music
 - **Evening:** dims the light, slows the ball and stops at bedtime
 - **Breathe** along with the lamp, and keep a **sand diary**
-- **Playlists** that can hold each finished picture before the next one wipes it
+- **Playlists and random play** that can wait between pictures, so each one stays in the sand for a while
 
 ## Use it
 

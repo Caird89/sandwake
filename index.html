@@ -55,6 +55,12 @@
         <button id="btnDiary"><img id="diaryCover" src="./gallery/temple-elephant.jpg" alt=""><b>Diary</b></button>
       </div>
       <div class="picks"><button class="chip" id="swPauseAfter">Stop after this one</button><button class="chip" id="swShuffle">Random next</button></div>
+      <details class="adv" id="waitBox"><summary><span class="holdSum"></span></summary>
+        <div class="seg times holdFor" id="waitFor"></div>
+        <div class="note holdNote" style="margin:10px 2px 16px"></div>
+        <div class="tiny" style="margin:0 2px 8px">Random next picks from</div>
+        <div class="seg" id="mixFrom"><button data-from="all">Everything</button><button data-from="fav">My favourites</button></div>
+      </details>
     </section>
 
     <section class="view" id="v-evening">
@@ -353,9 +359,9 @@
         <button class="btn ghost tiny" id="btnRefreshLists" style="min-height:34px;padding:0 12px">Refresh</button></div>
       <div id="listList"></div>
       <div class="note" id="listEmpty" style="margin:0 0 26px">None yet. Make one, or start from a ready-made one below.</div>
-      <details class="adv" id="holdBox"><summary><span id="holdSum"></span></summary>
-        <div class="seg" id="holdFor"></div>
-        <div class="note" id="holdNote" style="margin:10px 2px 4px"></div>
+      <details class="adv" id="holdBox"><summary><span class="holdSum"></span></summary>
+        <div class="seg times holdFor" id="holdFor"></div>
+        <div class="note holdNote" style="margin:10px 2px 4px"></div>
       </details>
       <div class="sec" style="margin-top:28px"><h2>Ready made</h2></div>
       <div id="readyLists"></div><details class="adv"><summary>The table stops after one picture?</summary>

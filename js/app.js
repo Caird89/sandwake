@@ -10,7 +10,7 @@ import { patterns, use, freeNumber, OWN_FROM, OWN_TO, readSettings, writeSetting
 import { SHAPES, drawShape, fromSVG, fromPhoto } from './shapes.js';
 import { MSG } from './letters.js';
 
-const BUILD = '20261230-fun1';
+const BUILD = '20261230-wait1';
 const $ = q => document.querySelector(q), $$ = q => [...document.querySelectorAll(q)];
 const sleep = ms => new Promise(ok => setTimeout(ok, ms));
 const count = n => n.toLocaleString();
@@ -251,14 +251,14 @@ deck.addEventListener('now', ({ detail: now }) => {
   const over = !now.id && settings.lastSlot > 0, id = now.id || settings.lastSlot || 0, part = over ? 1 : now.done / 10000;
   $('#nowName').textContent = id ? nameOf(id) : 'Nothing drawing';
   $('#npLeft').textContent = over ? 'Finished' : timeLeft(now);
-  $('#nowNote').textContent = over ? 'Tap the picture to add a photo of the real thing' : settings.run ? `From ${listTitle(settings.run.name)}` : now.list ? `From ${listTitle(now.list)}` : '';
+  $('#nowNote').textContent = over ? 'Tap the picture to add a photo of the real thing' : settings.run ? runSays(settings.run) : now.list ? `From ${listTitle(now.list)}` : '';
   const heart = $('#npHeart');
   heart.dataset.key = `s:${id}`;
   heart.classList.toggle('hidden', !id); flip(heart, hearts.has(heart.dataset.key));
   $('#playIcon').firstElementChild.setAttribute('d', now.motion === 1 ? PAUSE : PLAY);
   $('#npArc').style.strokeDashoffset = 100 * (1 - part);
   // The table decides these; the switches follow.
-  flip($('#swShuffle'), now.random); flip($('#swPauseAfter'), !now.carryOn && !settings.run);
+  flip($('#swShuffle'), Boolean(now.random || settings.run?.mix)); flip($('#swPauseAfter'), !now.carryOn && !settings.run);
   if (over && settings.run?.wait) showRun();
   drawNow(id, part);
   setGlow(now);
@@ -1067,7 +1067,6 @@ $('#vol').addEventListener('input', () => {
   $('#volVal').textContent = `${$('#vol').value}%`;
   if (master) master.gain.value = volume();
 });
-$('#swShuffle').addEventListener('click', () => { if (linked()) deck.drive({ random: !deck.now?.random }).catch(oops); });
 
 
 // ======== favourites
@@ -1403,30 +1402,44 @@ function renderLists() {
 // two-hour drawing can be wiped the moment it is done. With a hold set, the table is
 // told to stop after each one, and this waits and then starts the next. If the phone
 // goes away the picture simply stays in the sand.
-const HOLDS = [['Off', 0], ['10 min', 10], ['30 min', 30], ['1 hour', 60], ['I choose', -1]], FOREVER = 8e15;
+const HOLDS = [['Off', 0], ['5 min', 5], ['10 min', 10], ['30 min', 30], ['1 hour', 60], ['2 hours', 120], ['I choose', -1]], FOREVER = 8e15;
 const holdMins = () => HOLDS.some(h => h[1] === settings.hold) ? settings.hold : 0;
 const nameOf = id => known(id)?.name || `Pattern ${id}`;
 const setRun = o => { keep({ run: o ? { ...settings.run, ...o } : null }); if (!settings.run?.wait) $('#holdBar').classList.add('hidden'); };
+// The same choice sits on the Table screen and among the playlists.
+const onlyHearts = () => settings.mixFrom === 'fav';
 function showHold() {
-  $('#holdFor').replaceChildren(...HOLDS.map(([t, v]) => {
-    const b = document.createElement('button'); b.textContent = t; b.classList.toggle('on', v === holdMins());
-    b.addEventListener('click', () => { keep({ hold: v }); if (settings.run) setRun({ mins: v, wait: settings.run.doneAt ? holdEnd(v, settings.run.doneAt) : 0 }); showHold(); showRun(); });
+  const h = holdMins(), long = HOLDS.find(x => x[1] === h)[0].replace('min', 'minutes');
+  $$('.holdFor').forEach(box => box.replaceChildren(...HOLDS.map(([t, v]) => {
+    const b = document.createElement('button'); b.textContent = t; b.classList.toggle('on', v === h);
+    b.addEventListener('click', () => setHold(v).catch(oops));
     return b;
-  }));
-  $('#holdSum').textContent = !holdMins() ? 'Hold each finished picture: off' : holdMins() < 0 ? 'Each finished picture stays until you start the next' : `Each finished picture stays ${HOLDS.find(h => h[1] === holdMins())[0].replace('min', 'minutes')}`;
-  $('#holdNote').textContent = !holdMins() ? 'The next picture starts as soon as one is done.'
-    : `${holdMins() < 0 ? 'Each picture stays until you start the next one, on the Table screen.' : 'Then the next one starts by itself.'} Your phone does this, so keep the app open or behind other apps.`;
+  })));
+  $$('.holdSum').forEach(x => { x.textContent = !h ? 'Wait between pictures: off' : h < 0 ? 'Wait between pictures: until I choose' : `Wait between pictures: ${long}`; });
+  $$('.holdNote').forEach(x => { x.textContent = !h ? 'The next picture starts as soon as one is done.'
+    : `${h < 0 ? 'Each picture stays until you start the next one.' : `Each picture stays ${long}, then the next one starts by itself.`} It works for playlists and for Random next. Sandwake does the waiting, so keep it open, or behind other apps, near the table.`; });
+  $$('#mixFrom button').forEach(b => b.classList.toggle('on', (b.dataset.from === 'fav') === onlyHearts()));
+}
+async function setHold(v) {
+  keep({ hold: v }); showHold();
+  if (settings.run) { setRun({ mins: v, wait: settings.run.doneAt ? holdEnd(v, settings.run.doneAt) : 0 }); showRun(); return; }
+  if (!v || !deck.online || !deck.now?.carryOn) return;
+  // Something is already going from picture to picture: take over from here, without disturbing this one.
+  const now = deck.now, ids = (deck.lists || []).find(l => l.name === now.list)?.ids || [], i = ids.indexOf(now.id);
+  if (now.random) await startMix();
+  else if (now.id && i >= 0) await joinRun({ name: now.list, ids, i });
 }
 const holdEnd = (mins, from) => mins < 0 ? FOREVER : from + mins * 60000;
 const nextOf = (run, step = 1) => { const n = run.ids.length; for (let k = 1; k <= n; k++) { const i = ((run.i + step * k) % n + n) % n; if (deck.slots.includes(run.ids[i])) return i; } return -1; };
 function stopRun() { if (!settings.run) return; setRun(null); if (!settings.pulse && !settings.eve?.on) keepAwake(false); }
+const runSays = run => !run.mix ? `From ${listTitle(run.name)}` : run.mix === 'fav' ? 'Random, from your favourites' : 'Random';
 function showRun() {
   const run = settings.run;
   $('#holdBar').classList.toggle('hidden', !run?.wait || Boolean(run.asleep));
   if (!run?.wait) return;
   const n = nextOf(run);
   $('#npLeft').textContent = run.wait >= FOREVER ? 'Finished. It stays until you say so' : `Finished. Keeping it until ${clock(run.wait)}`;
-  $('#nowNote').textContent = `From ${listTitle(run.name)}`;
+  $('#nowNote').textContent = runSays(run);
   if (n < 0) return;
   const pic = picOf(shelf.find(q => q.slot === run.ids[n])), i = $('#btnHoldNext img');
   i.classList.toggle('hidden', !pic); if (pic && i.src !== pic) i.src = pic;
@@ -1442,6 +1455,7 @@ async function runTo(i) {
     if (deck.now?.carryOn || deck.now?.random) await deck.drive({ random: false, carryOn: false });
     const ok = await deck.draw(settings.run.ids[i]);
     if (settings.run && ok) setRun({ seen: true });
+    if (settings.run?.mix && i === settings.run.ids.length - 1) setRun({ ids: mixUp(settings.run.ids[i]), i: 0 });      // been through them all
   } catch (e) { deck.note('HOLD', e.message); }
   finally { runBusy = false; }
 }
@@ -1466,6 +1480,52 @@ async function runLoop() {
   }
   running = false;
 }
+// ---- Random next with a wait, or from the favourites only. The table's own random goes
+// straight on and picks from everything, so for these Sandwake does the picking. Every
+// picture gets its turn before one comes round again.
+const mixPool = () => deck.slots.filter(id => !onlyHearts() || hearts.has(`s:${id}`));
+function mixUp(first) {
+  const mix = mixPool().filter(id => id !== first);
+  for (let i = mix.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [mix[i], mix[j]] = [mix[j], mix[i]]; }
+  return [first, ...mix];
+}
+// Join in with whatever is in the sand now, and leave it there for its full time.
+async function joinRun(o) {
+  const id = deck.now?.id, now = Date.now(), mins = holdMins();
+  setRun(null);
+  keep({ run: { mins, wait: id ? 0 : mins ? holdEnd(mins, now) : FOREVER, doneAt: id ? 0 : now, seen: true, at: now, ...o } });
+  keepAwake(true);
+  if (deck.now?.random || deck.now?.carryOn) await deck.drive({ random: false, carryOn: false });
+  showRun(); runLoop();
+}
+async function startMix() {
+  const first = deck.now?.id || settings.lastSlot || 0;
+  if (mixPool().filter(id => id !== first).length < 1) { hint(onlyHearts() ? 'Tap the heart on a few pictures on the table first' : 'There is nothing else on the table to play', true); return false; }
+  await joinRun({ name: '', mix: onlyHearts() ? 'fav' : 'all', ids: mixUp(first), i: 0 });
+  return true;
+}
+$('#swShuffle').addEventListener('click', async () => {
+  if (!linked()) return;
+  try {
+    if (settings.run?.mix) { stopRun(); await deck.look(); }
+    else if (deck.now?.random) await deck.drive({ random: false });
+    else if (holdMins() || onlyHearts()) await startMix();
+    else { stopRun(); await deck.drive({ random: true, carryOn: true }); }      // told to stop after one, it would never get to the next
+    flip($('#swShuffle'), Boolean(deck.now?.random || settings.run?.mix));
+  } catch (e) { oops(e); }
+});
+$$('#mixFrom button').forEach(b => b.addEventListener('click', async () => {
+  const was = settings.mixFrom, going = settings.run?.mix || deck.now?.random;
+  keep({ mixFrom: b.dataset.from }); showHold();
+  if (!going || !deck.online || was === b.dataset.from) return;
+  try {
+    const run = settings.run;
+    if (!run?.mix) { if (!await startMix()) { keep({ mixFrom: was }); showHold(); } return; }
+    const ids = mixUp(run.ids[run.i]);
+    if (ids.length < 2) { hint('Tap the heart on a few pictures on the table first', true); keep({ mixFrom: was }); showHold(); return; }
+    setRun({ ids, i: 0, mix: onlyHearts() ? 'fav' : 'all' }); showRun();
+  } catch (e) { oops(e); }
+}));
 async function startRun(name, ids) {
   setRun(null);
   keep({ run: { name, ids, i: 0, mins: holdMins(), wait: 0, doneAt: 0, seen: false, at: Date.now() } });
