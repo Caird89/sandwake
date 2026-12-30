@@ -10,7 +10,7 @@ import { patterns, use, freeNumber, OWN_FROM, OWN_TO, readSettings, writeSetting
 import { SHAPES, drawShape, fromSVG, fromPhoto } from './shapes.js';
 import { MSG } from './letters.js';
 
-const BUILD = '20261230-wake3';
+const BUILD = '20261230-wake4';
 const $ = q => document.querySelector(q), $$ = q => [...document.querySelectorAll(q)];
 const sleep = ms => new Promise(ok => setTimeout(ok, ms));
 const count = n => n.toLocaleString();
@@ -370,7 +370,7 @@ press('#btnNext', async () => {
 press('#btnPrevSlot', async () => {
   if (settings.run) return runTo(nextOf(settings.run, -1));
   if (!deck.slots.length) return;
-  await playSlot(deck.slots.at(deck.slots.indexOf(deck.now?.id) - 1));      // before the first comes the last
+  await playSlot(deck.slots.at(deck.slots.indexOf(deck.now?.id) - 1), false);      // before the first comes the last
 });
 
 onSlide('#sldSpeed', '#saysSpeed', percent, v => { keep({ lastSpeed: v }); if (deck.online) deck.speed(v).catch(oops); });
@@ -1260,11 +1260,13 @@ $('#npRing').addEventListener('click', () => {
   const rec = known(slot);
   if (over || !rec?.geometry) choosePhoto(slot, rec);
 });
-async function playSlot(slot) {
+// One picture, chosen by hand, stays in the sand when it is done. Playlists carry on by themselves.
+async function playSlot(slot, stays = true) {
   stopRun();
   hint(`Starting ${nameOf(slot)}\u2026`);
   try {
     const took = await deck.draw(slot);
+    if (stays && took !== false && deck.now?.carryOn !== false) await deck.carryOn(false);
     if (took === null) hint(`Sent ${nameOf(slot)}, but the table did not say whether it started.`);
     else if (!took) hint('The table did not start it. Try once more', true);
   } catch (e) { oops(e); }
