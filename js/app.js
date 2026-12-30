@@ -10,7 +10,7 @@ import { patterns, use, freeNumber, OWN_FROM, OWN_TO, readSettings, writeSetting
 import { SHAPES, drawShape, fromSVG, fromPhoto } from './shapes.js';
 import { MSG } from './letters.js';
 
-const BUILD = '20261230-wake1';
+const BUILD = '20261230-wake2';
 const $ = q => document.querySelector(q), $$ = q => [...document.querySelectorAll(q)];
 const sleep = ms => new Promise(ok => setTimeout(ok, ms));
 const count = n => n.toLocaleString();
@@ -115,9 +115,12 @@ async function connect({ auto = false } = {}) {
     await deck.link({ quiet: auto });
     linkLook('ready');
     hint(`Connected to ${deck.label}`);
-    const speed = settings.calm || (settings.eve?.on && eveSet().slow) ? 15 : settings.lastSpeed;     // as the slider was left
+    // The speed as it was last left here. A device that has never set one takes the table's.
+    await deck.look();
+    const slow = settings.calm || (settings.eve?.on && eveSet().slow), speed = slow ? 15 : settings.lastSpeed ?? deck.now?.speed ?? 40;
     slideTo('#sldSpeed', '#saysSpeed', percent, speed);
-    await deck.speed(speed);
+    if (slow || settings.lastSpeed != null) await deck.speed(speed);
+    if (deck.now?.lamp && !settings.pulse && !settings.eve?.on) { keep({ lastBrightness: deck.now.lamp }); slideTo('#sldLamp', '#saysLamp', percent, deck.now.lamp); }
     await deck.readSlots();
     await deck.look();
     drawSlots();
@@ -341,6 +344,7 @@ function drawNow(slot, part) {
   if (line) lineDrawing(canvas, pathOf(rec).xy);
   if (pic) photo.src = pic;
   canvas.classList.toggle('hidden', !line); photo.classList.toggle('hidden', !pic);
+  $('#npEmpty').textContent = slot && !rec ? 'The picture for this one is not on this device' : 'Tap here once it has drawn to add a photo';
   $('#npEmpty').classList.toggle('hidden', Boolean(line || pic));
 }
 // Just the ball's path, as a thin line on sand. `xy` is flat: x, y, x, y, from -1 to 1.
@@ -2614,6 +2618,13 @@ async function showAll() {
   const btn = $('#btnAll'), left = await leftToSend();
   if (allRun || !left) return;
   btn.classList.remove('busy');
+  // Pictures put there by another phone or computer: this one cannot tell which are up already.
+  const strange = deck.online ? deck.slots.filter(n => n >= OWN_FROM && !known(n)).length : 0;
+  if (strange && left.length) {
+    btn.disabled = true; btn.textContent = 'Bring in your backup first';
+    $('#allNote').textContent = `The table already has ${strange} of your own pictures, put there from another device. Restore your backup in Settings so this one knows them, or they would go up twice.`;
+    return;
+  }
   btn.disabled = !deck.online || !left.length || work.busy;
   btn.textContent = !deck.online ? 'Connect to put them all on the table' : left.length > 1 ? `Put all ${left.length} on the table` : left.length ? `Put “${left[0][1].name}” on the table` : 'Everything is on your table \u2713';
   $('#allNote').textContent = left.length && deck.online ? `Do it once and they start straight away from then on. Takes about ${Math.max(1, Math.round(left.length * 24 / 60))} minutes, best while nothing is drawing.` : '';
@@ -2896,7 +2907,7 @@ $('#buildStamp').textContent = BUILD;
 
 await readShelf();
 drawSlots(); showChosen(); showKnobs(); nextSpot();
-slideTo('#sldSpeed', '#saysSpeed', percent, settings.lastSpeed);
+slideTo('#sldSpeed', '#saysSpeed', percent, settings.lastSpeed ?? 40);
 slideTo('#sldLamp', '#saysLamp', percent, settings.lastBrightness);
 linkLook('off');
 navigator.serviceWorker?.register('./sw.js').catch(() => { /* it only means no offline copy */ });

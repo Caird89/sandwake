@@ -474,3 +474,5 @@ details.adv[open]>summary::after{content:"\2212"}
 #srcSeg{display:none}
 #btnRefresh,.seeall{white-space:nowrap}
 .heart .ic{stroke-width:2}
+.ring .empty{background:#0c2125d9;color:var(--dim)}
+@media (min-width:720px){#v-settings{max-width:560px;margin-inline:auto}#v-settings>*{max-width:none!important;margin-inline:0!important}}

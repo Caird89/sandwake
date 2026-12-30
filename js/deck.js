@@ -194,7 +194,7 @@ export class Deck extends EventTarget {
   async speed(pct) { await this.ask(say.speed(pct), `speed ${pct}`, 1); }
   // True once it says it is drawing, false if it says otherwise, null if it says nothing.
   async draw(id) {
-    if (this.now?.motion === 0 && this.now.id) { await this.playPause(); await rest(600); }      // paused half way, it lets the next request go by
+    if (this.now?.id && this.now.motion !== 1) { await this.playPause(); await rest(600); }      // paused half way, it lets the next request go by
     for (let go = 0; go < 2; go++) {
       const n = this.seen.state;
       await this.ask(say.draw(id), `draw ${id}`);

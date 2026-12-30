@@ -1,7 +1,7 @@
 // What stays on the phone: names and pictures of patterns, my own pictures and messages,
 // the diary, and the settings. The table itself knows patterns only by number.
 const SETTINGS = 'sandwake-settings';
-const FIRST = { rotationDeg: 60, reverseWinding: true, maxPoints: 24000, lastSpeed: 40, lastBrightness: 60 };
+const FIRST = { rotationDeg: 60, reverseWinding: true, maxPoints: 24000, lastBrightness: 60 };
 export const OWN_FROM = 50000, OWN_TO = 65535;             // numbers the maker's own app leaves alone
 
 let opened = null;
