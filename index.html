@@ -1,0 +1,443 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Sandwake</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="description" content="Pictures, light and calm for a sand table, over Bluetooth.">
+<meta name="theme-color" content="#154045">
+<link rel="manifest" href="./app.webmanifest">
+<link rel="icon" href="./logo.svg">
+<link rel="apple-touch-icon" href="./logo-192.png">
+<link rel="stylesheet" href="./style.css">
+<div id="app">
+  <header>
+    <div class="brand"><b>Sandwake</b></div>
+    <button class="link" id="btnLink"><i></i><span id="linkSays">Connect</span></button>
+  </header>
+  <main>
+
+    <section class="view active" id="v-table">
+      <div class="np">
+        <div class="alarmbox hidden" id="trouble">
+          <b id="troubleName"></b><div class="tiny" id="troubleSays"></div>
+          <div class="row" style="margin-top:10px"><button class="btn ghost" id="npAlarmHide">Hide</button><button class="btn ghost" id="npAlarmCopy">Copy details</button></div>
+        </div>
+        <div class="eveban hidden" id="eveBan"><span></span><button></button></div>
+        <div class="stage">
+          <div class="ring" id="npRing">
+            <canvas id="npCanvas" width="720" height="720" class="hidden"></canvas>
+            <img id="npPhoto" class="hidden" alt="">
+            <div class="empty" id="npEmpty">Tap here once it has drawn to add a photo</div>
+            <svg class="arc" viewBox="0 0 100 100"><circle class="track" cx="50" cy="50" r="48" pathLength="100"/><circle id="npArc" cx="50" cy="50" r="48" pathLength="100"/></svg>
+          </div>
+        </div>
+        <div class="titlerow"><div class="title" id="nowName">Not connected</div><button class="heart hidden" id="npHeart" aria-label="Favourite"></button></div>
+        <div id="npLeft"></div>
+        <div id="nowNote">Tap Connect to find your table</div>
+        <div class="holdbar hidden" id="holdBar">
+          <button class="btn primary" id="btnHoldNext"><img alt=""><span></span></button>
+          <button class="btn" id="btnHoldMore">Keep it longer</button>
+        </div>
+        <div class="transport">
+          <button class="cbtn wheelbtn" id="btnOpenColour" title="Light and colour"></button>
+          <button class="cbtn" id="btnPrevSlot" title="Previous"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path class="f" d="M18 6.500v11L9.500 12z"/><path d="M6 6.500v11"/></svg></button>
+          <button class="cbtn main" id="btnPlay" title="Play or pause"><svg class="ic" viewBox="0 0 24 24" id="playIcon"><path class="f" d="M8 5v14l11-7z"/></svg></button>
+          <button class="cbtn" id="btnNext" title="Next"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path class="f" d="M6 6.500v11l8.500-5.500z"/><path d="M18 6.500v11"/></svg></button>
+          <button class="cbtn" id="btnSound" title="Choose a sound"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.500 17.500V5.500l9-1.500v11.500"/><circle class="f" cx="7" cy="17.500" r="2.500"/><circle class="f" cx="16" cy="15.500" r="2.500"/></svg></button>
+        </div>
+        <div class="sl"><div class="top"><b>Speed</b><span id="saysSpeed"></span></div><input type="range" id="sldSpeed" min="0" max="100" step="1"></div>
+        <div class="sl"><div class="top"><b>Brightness</b><span id="saysLamp"></span></div><input type="range" id="sldLamp" min="0" max="100" step="1"></div>
+        <div class="sl"><div class="top"><b id="sndName">Sound off</b><span id="volVal">50%</span></div><input type="range" id="vol" min="0" max="100" value="50"></div>
+      </div>
+      <div class="ways trio">
+        <button id="btnEvening"><i class="moon"></i><b>Evening</b></button>
+        <button id="btnBreathe"><i class="orb"></i><b>Breathe</b></button>
+        <button id="btnDiary"><img id="diaryCover" src="./gallery/temple-elephant.jpg" alt=""><b>Diary</b></button>
+      </div>
+      <div class="picks"><button class="chip" id="swPauseAfter">Stop after this one</button><button class="chip" id="swShuffle">Random next</button></div>
+    </section>
+
+    <section class="view" id="v-evening">
+      <button class="backlink" data-back><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.500 5.500 8 12l6.500 6.500"/></svg>Table</button>
+      <h2 class="big">Evening</h2>
+      <div class="card plain" id="eveCard">
+        <div class="note lead" id="eveNote"></div>
+        <div class="pbar hidden" id="eveBar" style="margin:0 0 16px"><i></i></div>
+        <div class="row" style="gap:8px">
+          <button class="btn primary grow" id="btnEve">Start the evening</button>
+          <button class="btn hidden" id="btnEveMore">15 min more</button>
+          <button class="btn" id="btnEveSet">Change</button>
+        </div>
+      </div>
+      <div class="card plain" id="napCard">
+        <div class="toggle"><div><b>Sleep now</b><div class="tiny">Light off, ball stopped, quiet. For when you leave the room.</div></div>
+          <button class="btn" id="btnNap">Sleep</button></div>
+      </div>
+      <div class="card plain" id="calmCard">
+        <div class="toggle"><div><b>Calm mode</b><div class="tiny">Slow ball, dim warm light and a soft sound, for any time of day. Turn it off to go back to how it was.</div></div>
+          <button class="sw" id="swCalm"></button></div>
+      </div>
+      <div class="card plain">
+        <div class="toggle"><div><b>Same time every night</b><div class="tiny">The table sleeps and wakes by itself, even with your phone away. No dimming or sound.</div></div>
+          <button class="sw" id="swSched"></button></div>
+        <div class="row hidden" id="schedTimes" style="gap:12px;margin-top:14px">
+          <label class="fld grow"><span>Wakes up</span><input type="time" id="schedWake" value="08:00"></label>
+          <label class="fld grow"><span>Goes to sleep</span><input type="time" id="schedSleep" value="22:30"></label>
+        </div>
+        <button class="btn full hidden" id="btnSched" style="margin-top:4px">Save to the table</button>
+        <div class="note hidden" id="schedNote" style="margin-top:10px"></div>
+      </div>
+    </section>
+
+    
+    <section class="view" id="v-diary">
+      <button class="backlink" data-back><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.500 5.500 8 12l6.500 6.500"/></svg>Table</button>
+      <div class="row between" style="margin-bottom:4px"><h2 class="big" style="margin:0">Sand diary</h2>
+        <button class="btn ghost tiny" id="btnDiaryAdd" style="min-height:36px;padding:0 14px">Add</button></div>
+      <div class="note" id="diaryNote" style="margin-bottom:18px"></div>
+      <div id="diaryList"></div>
+      <input type="file" id="diaryPhoto" accept="image/*" class="hidden">
+    </section>
+
+    <section class="view" id="v-colour">
+      <button class="backlink" data-back><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.500 5.500 8 12l6.500 6.500"/></svg>Table</button>
+      <h2 class="big">Light</h2>
+      <div class="pickcol"><canvas id="wheel" aria-label="Colour wheel"></canvas>
+      <div id="favs"></div></div>
+      <div class="modes" id="modes">
+        <button id="swSteady">Steady</button>
+        <button id="swFade">Fade colours</button>
+        <button id="swBreath">Breathing</button>
+        <button id="swHeart">Heartbeat</button>
+        <button id="swMusic">Music</button>
+      </div>
+      <div class="note lead" id="modeNote"></div>
+
+      <div class="hidden" id="breathRow">
+        <div class="sl" id="paceRow">
+          <div class="top"><b>Breaths</b><span id="paceVal">8 a minute</span></div>
+          <input type="range" id="breathPace" min="4" max="15" step="1" value="8">
+        </div>
+        <div class="toggle">
+          <div><b>Let the table do it</b><div class="tiny">Carries on with the app closed, but it is less even</div></div>
+          <button class="sw" id="swOwn"></button>
+        </div>
+      </div>
+      <div class="hidden" id="heartRow">
+        <div class="sl">
+          <div class="top"><b>Heart rate</b><span id="heartVal">55 a minute</span></div>
+          <input type="range" id="heartRate" min="20" max="80" step="5" value="55">
+        </div>
+        <div class="sl">
+          <div class="top"><b>Strength</b><span id="beatVal">100%</span></div>
+          <input type="range" id="beatStrength" min="20" max="100" step="10" value="100">
+        </div>
+        <div class="toggle">
+          <div><b>Heartbeat sound</b><div class="tiny">Uses the sound volume on the Table screen</div></div>
+          <button class="sw" id="swThump"></button>
+        </div>
+        <div id="syncRow">
+          <details class="adv" style="margin:6px 0 14px"><summary>Sound and timing</summary>
+          <div class="seg" id="heartSnd" style="margin:4px 0 16px"><button>Stethoscope</button><button>Close up</button></div>
+          <div class="sl">
+            <div class="top"><b>Line up sound and light</b><span id="syncVal">together</span></div>
+            <input type="range" id="beatSync" min="-300" max="300" step="20" value="60">
+          </div>
+          </details>
+        </div>
+      </div>
+      <div class="hidden" id="musicRow">
+        <div class="meter"><i id="mxMeter"></i></div>
+        <div class="sl">
+          <div class="top"><b>How much it moves</b><span id="mxAmtVal">80%</span></div>
+          <input type="range" id="mxAmt" min="20" max="100" step="10" value="80">
+        </div>
+        <div class="toggle">
+          <div><b>Change colour too</b><div class="tiny">Every 8 beats</div></div>
+          <button class="sw" id="swMxCol"></button>
+        </div>
+      </div>
+      <div class="toggle hidden" id="shiftRow">
+        <div><b>Fade colours too</b><div class="tiny">Both at the same time</div></div>
+        <button class="sw" id="swShift"></button>
+      </div>
+      <div class="hidden" id="fadeRow">
+        <div class="sl">
+          <div class="top"><b>Time on each colour</b><span id="shiftVal">10 sec</span></div>
+          <input type="range" id="shiftSec" min="5" max="150" step="5" value="10">
+        </div>
+        <div id="fadeList"></div>
+        <div class="note" id="fadeNote"></div>
+        <div class="row" style="gap:8px;margin:12px 0 18px">
+          <button class="btn ghost grow" id="btnFadeAdd">Add this colour</button>
+          <button class="btn ghost grow hidden" id="btnFadeReset">Table's own colours</button>
+        </div>
+      </div>
+      <div class="toggle hidden" id="backRow">
+        <div><b>Keep going behind other apps</b><div class="tiny">Your phone may still pause it. If so, the light goes back to steady.</div></div>
+        <button class="sw" id="swBack"></button>
+      </div>
+
+      <details class="adv" style="margin-top:26px"><summary>Fine-tune or fix the light</summary>
+        <div class="sl">
+          <div class="top"><b>White balance</b><span id="wbVal">neutral</span></div>
+          <input type="range" id="wb" min="-100" max="100" value="0">
+        </div>
+        <div class="note" style="margin:18px 0 12px">Light not changing? This tries every way of changing it, watches what the table does, and puts
+        things back. About a minute, best while nothing is drawing.</div>
+        <button class="btn full" id="btnLight">Check the light</button>
+        <div class="note" id="lightOut" style="white-space:pre-line;margin-top:12px"></div>
+        <button class="btn ghost full hidden" id="btnLightCopy" style="margin-top:12px">Copy the details</button>
+      </details>
+    </section>
+
+    <section class="view" id="v-patterns">
+      <div class="search"><input type="text" id="patSearch" placeholder="Search patterns" autocomplete="off" enterkeyhint="search"></div>
+      <div id="patTabs">
+        <button class="chip on" data-tab="all">All</button>
+        <button class="chip" data-tab="fav">Favourites</button>
+        <button class="chip" data-tab="new">New designs</button>
+        <button class="chip" data-tab="msg">Messages</button>
+        <button class="chip" data-tab="mine">Mine</button>
+        <button class="chip" data-tab="table">On the table</button>
+      </div>
+      <button id="hero" class="hidden"><img alt=""><div><small>Today's pick</small><b></b><i>Take a look</i></div></button>
+      <div class="note hidden" id="patNone" style="text-align:center;padding:26px 0"></div>
+      <div class="card" data-sec="msg">
+        <div class="row between">
+          <h2 style="margin:0">Messages</h2>
+          <span class="row" style="gap:0"><button class="btn ghost tiny" id="btnWriteMsg" style="min-height:34px;padding:0 12px">Write one</button><button class="seeall" data-go="msg">See all</button></span>
+        </div>
+        <div class="note" id="msgInfo" style="margin-top:8px"></div>
+        <div class="grid galGrid" id="msgGrid"></div>
+      </div>
+      <div class="card" data-sec="mine">
+        <div class="row between">
+          <h2 style="margin:0">My pictures</h2>
+          <span class="row" style="gap:0"><button class="btn ghost tiny" id="btnAddMine" style="min-height:34px;padding:0 12px">Add</button><button class="seeall" data-go="mine">See all</button></span>
+        </div>
+        <div class="note" id="mineInfo" style="margin-top:8px"></div>
+        <div class="grid galGrid" id="mineGrid"></div>
+        <input type="file" id="mineFile" class="hidden">
+      </div>
+      <div class="card" data-sec="new">
+        <div class="row between"><h2 style="margin:0">New designs</h2><button class="seeall" data-go="new">See all</button></div>
+        <button class="btn full" id="btnAll" style="margin:4px 0 6px">Put them all on the table</button>
+        <div class="bar hidden" id="allBar" style="height:8px;border-radius:4px;background:var(--surface2);overflow:hidden;margin:6px 0"><i style="display:block;height:100%;width:0;background:var(--sand)"></i></div>
+        <div class="note" id="allNote" style="margin-bottom:8px"></div>
+        <div id="newGroups"></div>
+        <div class="note" id="newInfo">These are not on the table yet. Tap one to put it there.</div>
+        <div class="grid galGrid" id="newGrid"></div>
+      </div>
+      <div class="card" data-sec="table">
+        <div class="row between"><h2 style="margin:0">On the table</h2><span class="row" style="gap:0"><button class="btn ghost" id="btnRefresh" style="min-height:36px;padding:0 14px">Refresh</button><button class="seeall" data-go="table">See all</button></span></div>
+        <div class="row wrap" style="gap:8px;margin-top:12px">
+          <button class="chip" id="chipSelect">Select</button><button class="chip hidden" id="chipMakeList"></button><button class="chip hidden" id="chipClearSel">Clear</button><button class="chip" id="chipSand">As sand</button>
+        </div>
+        <div class="note" id="sandNote"></div>
+        <div class="grid" id="slotGrid"></div>
+        <div class="note" id="patEmpty" style="text-align:center;padding:24px 0">Connect, and everything on your table shows here.</div>
+      </div>
+    </section>
+
+    <section class="view home" id="v-studio">
+            <div id="studioHome">
+        <h2 class="big">Make something</h2>
+        <div class="ways">
+          <button data-way="message"><img src="./art/message.jpg" alt=""><b>Message</b><span>Write words in the sand</span></button>
+          <button data-way="draw"><img src="./gallery/butterfly-bold.jpg" alt="" loading="lazy"><b>Draw</b><span>Use your finger, or trace a photo</span></button>
+          <button data-way="image"><img src="./gallery/tiger.jpg" alt="" loading="lazy"><b>Photo</b><span>Turn a picture into sand</span></button>
+          <button data-way="generator"><img src="./gallery/kaleidoscope-bold.jpg" alt="" loading="lazy"><b>Shapes</b><span>Spirals, petals and curves</span></button>
+        </div>
+        <div class="lines">
+          <button data-way="file"><span>Pattern file<i>Sand table files ending in .thr</i></span></button>
+          <button data-way="svg"><span>SVG drawing<i>Line art from a drawing app</i></span></button>
+        </div>
+      </div>
+      <button id="studioBack"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.500 5.500 8 12l6.500 6.500"/></svg>Make something else</button>
+      <div id="srcSeg"><button data-src="message"></button><button data-src="draw"></button><button data-src="generator"></button><button data-src="gallery"></button><button data-src="image"></button><button data-src="svg"></button><button data-src="file"></button></div>
+            <!-- draw: finger lines, ploughed as grooves -->
+      <div class="card hidden" id="panelDraw">
+        <h2>Draw with your finger</h2>
+        <canvas id="drawPad" width="720" height="720"></canvas>
+        <div class="row" style="gap:8px;margin-top:14px">
+          <button class="btn ghost grow" id="btnDrawUndo" disabled>Undo</button>
+          <button class="btn ghost grow" id="btnDrawClear" disabled>Clear</button>
+          <button class="btn ghost grow" id="btnDrawPhoto">Trace a photo</button>
+        </div>
+        <input type="file" id="drawPhoto" accept="image/*" class="hidden">
+        <div class="fld" style="margin-top:14px"><span>Repeat each line</span>
+          <div class="seg" id="drawSym"><button data-n="1" class="on">Off</button><button data-n="2">Mirror</button><button data-n="4">4 times</button><button data-n="6">6 times</button></div></div>
+        <button class="btn primary full" id="btnDrawShow" disabled>Show it in sand</button>
+        <canvas id="drawPic" width="420" height="420" class="hidden"></canvas>
+        <div class="note" id="drawNote" style="text-align:center;margin:12px 0 0">Simple shapes with some space between the lines come out best.</div>
+        <button class="btn full hidden" id="btnDrawSave" style="margin-top:12px">Save to My pictures</button>
+      </div>
+
+      <!-- message: typed words, drawn as lettering -->
+      <div class="card hidden" id="panelMessage">
+        <h2>Write a message</h2>
+        <textarea id="msgText" rows="2" maxlength="60" placeholder="Happy Birthday Mom"></textarea>
+        <div class="fld" style="margin-top:12px"><span>Letters</span>
+          <div class="seg" id="msgStyle"><button data-style="bold">Bold</button><button data-style="fine">Fine lines</button></div></div>
+        <div class="fld"><span>Shapes</span>
+          <div class="seg" id="msgShape"><button data-style="none">None</button><button data-style="heart">Hearts</button><button data-style="star">Stars</button><button data-style="flower">Flowers</button></div></div>
+        <details class="adv" id="msgMore"><summary>More options</summary>
+        <div class="fld" id="msgFontRow"><span>Lettering</span>
+          <div class="seg" id="msgFont"><button data-style="caps">CAPITALS</button><button data-style="small">Small letters</button><button data-style="slant">SLANTED</button></div></div>
+        <div class="fld" id="msgHeartsRow"><span>Shape style</span>
+          <div class="seg" id="msgHearts"><button data-style="bold">Bold</button><button data-style="fine">Fine lines</button></div></div>
+        <div class="fld"><span>Border</span>
+          <div class="seg" id="msgBorder"><button data-style="none">None</button><button data-style="ring">Ring</button><button data-style="waves">Waves</button></div></div>
+        </details>
+        <canvas id="msgPic" width="420" height="420" class="hidden"></canvas>
+        <div class="note" id="msgNote" style="text-align:center;margin:10px 0 14px">Type something to see it in sand.</div>
+        <button class="btn full" id="btnMsgSave" disabled>Save to Messages</button>
+      </div>
+
+      <div class="card hidden" id="panelGallery"><h2>Gallery</h2><div class="note" id="galInfo">Tap a picture to load it.</div><div class="grid galGrid" id="galGrid"></div></div>
+      <div class="tray" id="tray"><canvas id="trayPic" width="720" height="720"></canvas><div id="traySays"></div></div>
+      <div class="card" id="panelGenerator">
+        <h2>Shapes</h2>
+        <select id="shapePick" aria-label="Shape"></select>
+        <div class="note" id="shapeAbout" style="margin-top:10px"></div>
+        <div id="shapeKnobs"></div>
+      </div>
+      <div class="card hidden" id="panelFile">
+        <h2 id="fileTitle"></h2>
+        <button class="drop" id="fileSpot"><b id="fileAsk"></b><span class="tiny" id="fileHelp"></span></button>
+        <input type="file" id="pickFile" class="hidden">
+        <div class="note" id="fileSays" style="margin-top:10px"></div>
+        <div id="photoKnobs" class="hidden">
+          <div class="sl"><div class="top"><b>Lines</b><span id="imgTurnsVal"></span></div><input type="range" id="imgTurns" min="40" max="90" step="2" value="62"></div>
+          <div class="sl"><div class="top"><b>Depth</b><span id="imgAmpVal"></span></div><input type="range" id="imgAmp" min="10" max="100" step="1" value="70"></div>
+          <div class="toggle"><div><b>Swap light and dark</b></div><button class="sw" id="swInvert"></button></div>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Put it on the table</h2>
+        <label class="fld"><span>Name</span><input type="text" id="workName" placeholder="My pattern" maxlength="60"></label>
+        <div class="row"><button class="btn primary grow" id="btnUploadStart">Upload and play</button><button class="btn" id="btnUpload">Just upload</button></div>
+        <div id="sendBox" class="hidden">
+          <div class="pbar"><i id="sendBar"></i></div>
+          <div class="row between tiny"><span id="sendSays"></span><span id="sendLeft"></span></div>
+          <button class="btn ghost danger full" id="btnCancelUp" style="margin-top:12px">Cancel</button>
+        </div>
+        <div class="note" style="margin-top:12px">Stay in the app and near the table while it uploads. <span id="workSize"></span></div>
+      </div>
+      <details class="adv"><summary>Picture comes out turned or mirrored?</summary>
+        <div class="card">
+          <div class="note">The preview shows how it should land. If the table draws it turned or back to front, change these and upload it again.</div>
+          <div class="sl"><div class="top"><b>Turn it by</b><span id="layTurnVal"></span></div><input type="range" id="layTurn" min="-180" max="180" step="5"></div>
+          <div class="toggle"><div><b>Mirror</b><div class="tiny">Swaps left and right</div></div><button class="sw" id="layMirror"></button></div>
+          <div class="sl"><div class="top"><b>Most points to send</b><span id="layMostVal"></span></div><input type="range" id="layMost" min="2000" max="60000" step="1000"></div>
+          <label class="fld" style="margin-top:14px"><span>Its number on the table</span><input type="number" id="workSlot" min="1" max="65535"></label>
+        </div>
+      </details>
+    </section>
+
+    <section class="view" id="v-lists">
+      <button class="btn primary full" id="btnNewList" style="margin-bottom:14px">New playlist</button>
+      <div class="sec" style="margin-top:12px"><h2>Your playlists</h2>
+        <button class="btn ghost tiny" id="btnRefreshLists" style="min-height:34px;padding:0 12px">Refresh</button></div>
+      <div id="listList"></div>
+      <div class="note" id="listEmpty" style="margin:0 0 26px">None yet. Make one, or start from a ready-made one below.</div>
+      <details class="adv" id="holdBox"><summary><span id="holdSum"></span></summary>
+        <div class="seg" id="holdFor"></div>
+        <div class="note" id="holdNote" style="margin:10px 2px 4px"></div>
+      </details>
+      <div class="sec" style="margin-top:28px"><h2>Ready made</h2></div>
+      <div id="readyLists"></div><details class="adv"><summary>The table stops after one picture?</summary>
+        <div class="card">
+          <div class="note">An old playlist can hold pictures that were deleted, and the table stops when it gets to one. This makes a new playlist from what is really there and plays it.</div>
+          <button class="btn full" id="btnFixPlayback" style="margin-top:12px">Make a working playlist</button>
+          <div class="note" id="fixPlaybackOut" style="margin-top:10px"></div>
+        </div>
+      </details>
+    </section>
+
+    <section class="view" id="v-picker">
+      <button class="backlink" id="btnPickBack"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.500 5.500 8 12l6.500 6.500"/></svg>Playlists</button>
+      <div class="card">
+        <h2 id="pickTitle">New playlist</h2>
+        <label class="fld"><span>Name</span><input type="text" id="pickName" maxlength="30" placeholder="Evening" autocomplete="off"></label>
+        <div class="note" id="pickNote"></div>
+        <button class="btn primary full" id="btnPickSave" style="margin-top:12px" disabled>Save and play</button>
+        <button class="btn ghost full hidden" id="btnPickStop" style="margin-top:8px">Cancel</button>
+      </div>
+      <div class="search"><input type="text" id="pickSearch" placeholder="Search patterns" autocomplete="off"></div>
+      <div class="grid" id="pickGrid"></div>
+    </section>
+
+    <section class="view" id="v-settings">
+      <div class="card plain hidden" id="moveIn"><h2>Bring your things over</h2><div class="note" id="moveInSays"></div><div class="gap"></div><button class="btn primary full" id="btnMoveIn">Copy everything here</button></div>
+      <div class="card plain">
+        <h2>Your table</h2>
+        <div class="state" id="setState">Not connected</div>
+        <label class="fld"><span>What do you call it?</span><input type="text" id="tableName" maxlength="16" placeholder="Living room"></label>
+        <div class="row"><button class="btn primary grow" id="btnReconnect">Connect</button><button class="btn ghost grow" id="btnDisconnect">Disconnect</button></div>
+      </div>
+      <div class="card plain">
+        <h2>Backup</h2>
+        <div class="note">Your messages, pictures and favourites are kept only on this phone. Back up saves them to one file in your Downloads. Keep a copy somewhere else, like Google Drive.</div>
+        <div class="note" id="backupWhen" style="margin:8px 0 12px"></div>
+        <div class="row"><button class="btn grow" id="btnExport">Back up</button><button class="btn ghost grow" id="btnImport">Restore</button></div>
+        <input type="file" id="importInput" accept=".json" class="hidden">
+      </div>
+      <div class="card plain">
+        <h2>Updates</h2>
+        <div class="note" style="margin-bottom:12px">You have version <span class="mono" id="buildStamp"></span>. This gets the newest one and keeps everything you have made.</div>
+        <button class="btn full" id="btnForceUpdate">Force update</button>
+      </div>
+      <div class="card plain credit">
+        <h2>About</h2>
+        <div class="note">Sandwake by Steven Caird. It works with HoMedics Drift sand tables and has nothing to do with HoMedics. There is no account, and your pictures and messages never leave this phone.
+        <br><br>One heartbeat was recorded by <a href="https://freesound.org/people/Benboncan/sounds/62912/" target="_blank" rel="noopener">Benboncan</a>, cut and filtered here, <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>. Lettering in fine lines uses Comic Relief, SIL Open Font License.</div>
+      </div>
+      <details class="adv"><summary>Something not working?</summary>
+        <div class="card">
+          <div class="note" style="margin-bottom:12px">This is what the app and the table have said to each other. Copy it when you want someone to find out what went wrong.</div>
+          <div class="note" id="aboutLink" style="white-space:pre-line;margin-bottom:12px"></div>
+          <div class="log" id="logBox"></div>
+          <button class="btn full" id="btnCopyLog" style="margin-top:12px">Copy it all</button>
+        </div>
+      </details>
+    </section>
+  </main>
+
+  <nav>
+    <button data-view="table" class=on><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.500"/><path d="M12 12a2.200 2.200 0 1 1 2.200 2.200c-3 0-5-2-5-4.700"/></svg>Table</button>
+    <button data-view="patterns"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="8" cy="8" r="3.300"/><circle cx="16.500" cy="8" r="3.300"/><circle cx="8" cy="16.500" r="3.300"/><circle cx="16.500" cy="16.500" r="3.300"/></svg>Patterns</button>
+    <button data-view="studio"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20c4 0 5-1.500 5-4a2.700 2.700 0 0 0-5 0zM8.500 13.500 18 4l2.500 2.500-9.500 9.500"/></svg>Studio</button>
+    <button data-view="lists"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6.500h16M4 12h9M4 17.500h9"/><path class="f" d="M16.500 12v7l4.500-3.500z"/></svg>Playlists</button>
+    <button data-view="settings"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h8M17.500 7H20M4 17h2.500M12 17h8"/><circle cx="14.800" cy="7" r="2.500"/><circle cx="9.200" cy="17" r="2.500"/></svg>Settings</button>
+  </nav>
+  <div id="breathe" class="hidden" role="dialog" aria-label="Breathe">
+  <div class="vtop"><button class="iconbtn" id="brClose" title="Close"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button><span id="brLeft"></span></div>
+  <div class="brstage"><div id="brGlow"></div><div id="brOrb"></div><div id="brWords"><b id="brWord">Ready</b><span id="brNum"></span></div></div>
+  <div id="brSet">
+    <div class="seg" id="brKind"></div>
+    <div class="note" id="brAbout"></div>
+    <div class="seg" id="brLen"></div>
+    <div class="toggle"><div><b>Soft tone</b><div class="tiny">Rises as you breathe in, falls as you breathe out</div></div><button class="sw" id="brTone"></button></div>
+    <div class="toggle"><div><b>Small buzz</b><div class="tiny">At each change, for closed eyes</div></div><button class="sw" id="brBuzz"></button></div>
+  </div>
+  <div class="note" id="brHint" style="min-height:20px;text-align:center"></div>
+  <button class="btn primary full" id="brGo">Begin</button>
+</div>
+<div id="viewer" class="hidden" role="dialog" aria-label="Pattern">
+  <div class="vtop"><button class="iconbtn" id="vClose" title="Close"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button><span id="vHeart"></span></div>
+  <div class="vpic"><img id="vImg" alt=""></div>
+  <div class="vname" id="vName"></div>
+  <div class="seg hidden" id="vAlt"><button>Detailed</button><button>Bold</button></div>
+  <div class="note" id="vInfo"></div>
+  <div class="vrow"><button class="cbtn" id="vPrev" title="Previous"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.500 5.500 8 12l6.500 6.500"/></svg></button>
+    <button class="btn primary" id="vPlay"></button>
+    <button class="cbtn" id="vNext" title="Next"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9.500 5.500 16 12l-6.500 6.500"/></svg></button></div>
+  <button class="btn ghost" id="vMore">More</button>
+</div>
+  <div class="sheet" id="panel"><div class="shade"></div><div class="slab"><h3 id="panelTitle"></h3><div id="panelBox"></div></div></div>
+  <div id="hint" role="status"></div>
+</div>
+<script type="module" src="./js/app.js"></script>
+</html>

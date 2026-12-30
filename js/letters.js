@@ -1,0 +1,411 @@
+// ---- message. Words ploughed as wide grooves into a finely raked background.
+// Raking runs top to bottom, and each letter is drawn from the row just under
+// it, so the rows that follow hide every move between letters. The ball trails the magnet and its groove is wide, so the path is
+// aimed ahead of the ball and the preview simulates both.
+export const MSG = (() => {
+  const G = 600, TAU = Math.PI * 2;
+  let font = null;
+  const loadFont = () => font ||= new FontFace('SandLetters', 'url(./fonts/ComicRelief-Bold.ttf)').load()
+    .then(f => { document.fonts.add(f); return true; }).catch(() => { font = null; return false; });
+
+  // Single-line capitals, 1 tall. Strokes split by "|"; "~" means a smooth curve.
+  const LET = {
+    A:[.76,'0,0 .38,1 .76,0|.14,.36 .62,.36'],B:[.62,'0,0 0,1|~0,1 .38,.98 .52,.77 .36,.55 0,.54|~0,.54 .42,.52 .62,.28 .44,.02 0,0'],
+    C:[.7,'~.7,.82 .42,1 .12,.86 0,.5 .12,.14 .42,0 .7,.18'],D:[.68,'0,0 0,1|~0,1 .38,.96 .66,.72 .68,.5 .66,.28 .38,.04 0,0'],
+    E:[.56,'.56,0 0,0 0,1 .56,1|0,.52 .46,.52'],F:[.56,'0,0 0,1 .56,1|0,.52 .46,.52'],
+    G:[.74,'~.7,.82 .42,1 .12,.86 0,.5 .12,.14 .42,0 .72,.14|.72,.14 .72,.46 .42,.46'],H:[.66,'0,0 0,1|.66,0 .66,1|0,.5 .66,.5'],
+    I:[.02,'0,0 0,1'],J:[.5,'~0,.22 .1,.04 .28,0 .45,.1 .5,.3|.5,.3 .5,1'],K:[.64,'0,0 0,1|.6,1 0,.42|.18,.6 .64,0'],L:[.54,'0,1 0,0 .54,0'],
+    M:[.86,'0,0 .08,1 .43,.3 .78,1 .86,0'],N:[.68,'0,0 0,1 .68,0 .68,1'],O:[.78,'~.39,0 .08,.16 0,.5 .08,.84 .39,1 .70,.84 .78,.5 .70,.16 .39,0'],
+    P:[.6,'0,0 0,1|~0,1 .40,.98 .6,.72 .40,.46 0,.44'],Q:[.78,'~.39,0 .08,.16 0,.5 .08,.84 .39,1 .70,.84 .78,.5 .70,.16 .39,0|.48,.28 .8,-.04'],
+    R:[.74,'0,0 0,1|~0,1 .40,.99 .6,.80 .42,.60 0,.58|.26,.59 .74,0'],S:[.62,'~.58,.84 .34,1 .08,.90 .04,.70 .20,.56 .44,.46 .60,.28 .50,.07 .26,0 0,.16'],
+    T:[.7,'.35,0 .35,1|0,1 .7,1'],U:[.68,'0,1 0,.34|~0,.34 .08,.09 .34,0 .60,.09 .68,.34|.68,.34 .68,1'],V:[.74,'0,1 .37,0 .74,1'],W:[1.02,'0,1 .24,0 .51,.72 .78,0 1.02,1'],
+    X:[.7,'0,0 .7,1|0,1 .7,0'],Y:[.7,'.35,0 .35,.48 0,1|.35,.48 .7,1'],Z:[.64,'0,1 .64,1 0,0 .64,0'],
+    0:[.66,'~.33,0 .07,.16 0,.5 .07,.84 .33,1 .59,.84 .66,.5 .59,.16 .33,0'],1:[.24,'.24,0 .24,1 0,.78'],2:[.6,'~0,.78 .12,.96 .34,1 .56,.86 .54,.62 .30,.32 0,0|0,0 .6,0'],
+    3:[.58,'~0,.86 .26,1 .52,.88 .50,.64 .22,.54|~.22,.54 .54,.44 .56,.16 .28,0 0,.14'],4:[.66,'.48,0 .48,1 0,.30 .66,.30'],5:[.6,'.54,1 .06,1 .03,.56|~.03,.56 .32,.62 .58,.46 .56,.14 .28,0 0,.12'],
+    6:[.62,'~.52,.94 .22,.78 .02,.40 .10,.08 .34,0 .58,.14 .58,.42 .34,.54 .04,.36'],7:[.6,'.16,0 .6,1 0,1'],
+    8:[.6,'~.3,.54 .06,.66 .08,.90 .3,1 .52,.90 .54,.66 .3,.54|~.3,.54 .02,.40 .04,.10 .3,0 .56,.10 .58,.40 .3,.54'],9:[.62,'~.10,.06 .40,.22 .60,.60 .52,.92 .28,1 .04,.86 .04,.58 .28,.46 .58,.64'],
+    '.':[.02,'0,0 0,.03'],',':[.08,'0,-.10 .08,.06'],'!':[.02,'0,.34 0,1|0,0 0,.03'],'?':[.54,'~0,.80 .16,1 .42,.98 .54,.76 .38,.56 .27,.34|.27,0 .27,.03'],"'":[.02,'0,.74 0,1'],'-':[.36,'0,.48 .36,.48'],':':[.02,'0,.10 0,.13|0,.62 0,.65'],
+    '&':[.76,'~.76,0 .40,.42 .14,.78 .24,.98 .44,.92 .42,.70 .10,.42 0,.20 .20,0 .50,.08 .72,.42'],'+':[.5,'.25,.24 .25,.74|0,.49 .5,.49'],'/':[.46,'0,0 .46,1'],
+    Б:[.6,'.56,1 0,1 0,0|~0,.56 .42,.54 .6,.28 .42,.02 0,0'],Г:[.54,'0,0 0,1 .54,1'],Д:[.8,'0,-.12 0,.06 .8,.06 .8,-.12|.12,.06 .28,1 .68,1 .68,.06'],Ж:[.9,'.45,0 .45,1|0,1 .45,.5 0,0|.9,1 .45,.5 .9,0'],
+    И:[.68,'0,1 0,0 .68,1 .68,0'],Й:[.68,'0,1 0,0 .68,1 .68,0|~.16,1.24 .34,1.17 .52,1.24'],Л:[.7,'0,0 .24,1 .7,1 .7,0'],П:[.66,'0,0 0,1 .66,1 .66,0'],У:[.68,'.1,0 .68,1|0,1 .39,.5'],
+    Ф:[.86,'.43,0 .43,1|~.43,.24 .08,.32 0,.55 .10,.80 .43,.86 .76,.80 .86,.55 .78,.32 .43,.24'],Ц:[.76,'0,1 0,0 .76,0 .76,-.14|.62,0 .62,1'],Ч:[.6,'0,1 0,.66|~0,.66 .12,.46 .34,.42 .6,.50|.6,0 .6,1'],
+    Ш:[.92,'0,1 0,0 .92,0 .92,1|.46,0 .46,1'],Щ:[1.02,'0,1 0,0 1.02,0 1.02,-.14|.46,0 .46,1|.88,0 .88,1'],Ъ:[.72,'0,1 .2,1 .2,0|~.2,.54 .56,.50 .72,.27 .56,.03 .2,0'],Ы:[.84,'0,0 0,1|~0,.54 .36,.50 .52,.27 .36,.03 0,0|.84,0 .84,1'],
+    Ь:[.56,'0,0 0,1|~0,.54 .38,.50 .56,.27 .38,.03 0,0'],Э:[.68,'~0,.82 .28,1 .58,.86 .68,.5 .58,.14 .28,0 0,.18|.68,.5 .26,.5'],Ю:[.96,'0,0 0,1|0,.5 .34,.5|~.65,0 .41,.16 .34,.5 .41,.84 .65,1 .89,.84 .96,.5 .89,.16 .65,0'],
+    Я:[.62,'.62,0 .62,1|~.62,1 .22,.98 .02,.74 .22,.5 .62,.48|.34,.48 0,0'],Ё:[.56,'.56,0 0,0 0,1 .56,1|0,.52 .46,.52|.14,1.2 .14,1.23|.42,1.2 .42,1.23'],
+  };
+  for (const [a, b] of ['АA', 'ВB', 'ЕE', 'ЗЭ', 'КK', 'МM', 'НH', 'ОO', 'РP', 'СC', 'ТT', 'ХX', 'ІI']) LET[a] = LET[b];
+  Object.assign(LET, {                   // small letters, .62 tall
+    a:[.48,'~.46,.48 .26,.62 .04,.46 .04,.16 .26,0 .46,.14|.46,.62 .46,0'],b:[.48,'0,1 0,0|~0,.48 .22,.62 .46,.46 .46,.16 .22,0 0,.14'],
+    c:[.46,'~.44,.50 .24,.62 .03,.46 .03,.16 .24,0 .44,.12'],d:[.48,'.46,1 .46,0|~.46,.48 .24,.62 .03,.46 .03,.16 .24,0 .46,.14'],
+    e:[.5,'.03,.32 .48,.32|~.48,.32 .42,.54 .24,.62 .06,.50 .03,.32|~.03,.32 .06,.12 .24,0 .46,.10'],f:[.4,'~.40,.94 .22,1 .12,.82|.12,.82 .12,0|-.02,.60 .34,.60'],
+    g:[.48,'~.46,.48 .26,.62 .04,.46 .04,.18 .26,.04 .46,.16|.46,.62 .46,-.18|~.46,-.18 .34,-.34 .06,-.30'],h:[.46,'0,0 0,1|~0,.42 .18,.62 .40,.54 .45,.36|.45,.36 .45,0'],
+    i:[.02,'0,0 0,.60|0,.90 0,.93'],j:[.2,'.18,.60 .18,-.14|~.18,-.14 .12,-.32 -.04,-.32|.18,.90 .18,.93'],k:[.46,'0,0 0,1|.42,.62 0,.24|.14,.367 .46,0'],l:[.02,'0,0 0,1'],
+    m:[.86,'0,0 0,.62|~0,.42 .16,.62 .36,.56 .42,.38|.42,.38 .42,0|~.42,.42 .58,.62 .80,.56 .86,.38|.86,.38 .86,0'],n:[.46,'0,0 0,.62|~0,.42 .18,.62 .40,.54 .45,.36|.45,.36 .45,0'],
+    o:[.52,'~.26,0 .06,.12 .01,.31 .06,.50 .26,.62 .46,.50 .51,.31 .46,.12 .26,0'],p:[.48,'0,-.34 0,.62|~0,.48 .22,.62 .46,.46 .46,.16 .22,0 0,.14'],
+    q:[.48,'.46,-.34 .46,.62|~.46,.48 .24,.62 .03,.46 .03,.16 .24,0 .46,.14'],r:[.34,'0,0 0,.62|~0,.36 .12,.56 .34,.61'],s:[.44,'~.40,.52 .22,.62 .05,.50 .12,.36 .32,.28 .40,.14 .22,0 .02,.10'],
+    t:[.36,'.12,.92 .12,.14|~.12,.14 .18,.01 .36,.04|-.02,.62 .34,.62'],u:[.46,'0,.62 0,.24|~0,.24 .08,.04 .28,.02 .45,.24|.45,.62 .45,0'],v:[.5,'0,.62 .25,0 .5,.62'],w:[.76,'0,.62 .18,0 .38,.50 .58,0 .76,.62'],
+    x:[.48,'0,0 .48,.62|0,.62 .48,0'],y:[.5,'0,.62 .267,.02|.48,.62 .14,-.34'],z:[.46,'0,.62 .46,.62 0,0 .46,0'],
+  });
+  LET['З'] = LET[3]; LET['\u2019'] = LET["'"]; LET['\u2013'] = LET['-'];
+  const curve = p => {                   // Catmull-Rom through every point
+    const o = [];
+    for (let i = 0; i < p.length - 1; i++) {
+      const a = p[Math.max(0, i - 1)], b = p[i], c = p[i + 1], d = p[Math.min(p.length - 1, i + 2)];
+      for (let k = 0; k < 10; k++) { const t = k / 10; o.push([0, 1].map(j => .5 * (2 * b[j] + (c[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * c[j] - d[j]) * t * t + (3 * b[j] - a[j] - 3 * c[j] + d[j]) * t * t * t))); }
+    }
+    o.push(p[p.length - 1]);
+    return o;
+  };
+  const strokes = ch => LET[ch][1].split('|').map(s => {
+    const p = s.replace('~', '').split(' ').map(q => q.split(',').map(Number));
+    return s[0] === '~' ? curve(p) : p;
+  });
+  // Turn strokes into closed walks that only ever retrace themselves, one for
+  // each connected part, starting and ending at that part's lowest point.
+  function walks(list) {
+    const S = list.map(s => dens(s, .008).p), used = new Set(), out = [], near = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+    const go = (i, k0) => {
+      used.add(i);
+      const p = S[i], o = [], n = p.length, shut = n > 20 && near(p[0], p[n - 1]) < .01;
+      const at = k => {
+        o.push(p[k]);
+        S.forEach((q, j) => {
+          if (used.has(j)) return;
+          let b = 0; q.forEach((z, m) => { if (near(z, p[k]) < near(q[b], p[k])) b = m; });
+          if (near(q[b], p[k]) < .008) o.push(...go(j, b), p[k]);
+        });
+      };
+      if (shut) for (let k = 0; k <= 2 * (n - 1); k++) at((k0 + k) % (n - 1));
+      else {
+        for (let k = k0; k < n; k++) at(k);
+        for (let k = n - 1; k >= 0; k--) at(k);
+        for (let k = 0; k <= k0; k++) at(k);
+      }
+      return o;
+    };
+    for (;;) {
+      let bi = -1, bk = 0;
+      S.forEach((p, i) => { if (!used.has(i)) p.forEach((z, k) => { if (bi < 0 || z[1] < S[bi][bk][1] - 1e-6) { bi = i; bk = k; } }); });
+      if (bi < 0) return out;
+      out.push(go(bi, bk));
+    }
+  }
+
+  // Distance to the nearest set cell, in cells (exact, two passes of parabolas).
+  function edt(set) {
+    const INF = 1e9, d = new Float32Array(G * G), f = new Float64Array(G), v = new Int32Array(G), z = new Float64Array(G + 1);
+    for (let i = 0; i < d.length; i++) d[i] = set[i] ? 0 : INF;
+    const pass = (o, st) => {
+      for (let q = 0; q < G; q++) f[q] = d[o + q * st];
+      let k = 0; v[0] = 0; z[0] = -INF; z[1] = INF;
+      for (let q = 1; q < G; q++) {
+        let s;
+        do { const p = v[k]; s = (f[q] + q * q - f[p] - p * p) / (2 * q - 2 * p); } while (s <= z[k] && --k > -1);
+        k++; v[k] = q; z[k] = s; z[k + 1] = INF;
+      }
+      k = 0;
+      for (let q = 0; q < G; q++) { while (z[k + 1] < q) k++; d[o + q * st] = (q - v[k]) ** 2 + f[v[k]]; }
+    };
+    for (let x = 0; x < G; x++) pass(x, G);
+    for (let y = 0; y < G; y++) pass(y * G, 1);
+    for (let i = 0; i < d.length; i++) d[i] = Math.sqrt(d[i]);
+    return d;
+  }
+  function blur(a, W, sigma) {
+    const r = Math.ceil(sigma * 3), k = [];
+    let sum = 0;
+    for (let i = -r; i <= r; i++) { const w = Math.exp(-i * i / (2 * sigma * sigma)); k.push(w); sum += w; }
+    const run = (src, sx, sy) => {
+      const out = new Float32Array(src.length);
+      for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) {
+        let t = 0;
+        for (let i = -r; i <= r; i++) {
+          const X = Math.max(0, Math.min(W - 1, x + i * sx)), Y = Math.max(0, Math.min(W - 1, y + i * sy));
+          t += src[Y * W + X] * k[i + r];
+        }
+        out[y * W + x] = t / sum;
+      }
+      return out;
+    };
+    return run(run(a, 1, 0), 0, 1);
+  }
+
+  let fine = false;                      // which of the two styles is being drawn
+  const cv = document.createElement('canvas'); cv.width = cv.height = G;
+  const cx = cv.getContext('2d', { willReadFrequently: true });
+  const FTRACK = .12, EM = 100;
+  function measureFont(line) {
+    cx.font = `${EM}px SandLetters, sans-serif`;
+    const chars = [...line].map(c => ({ c, w: cx.measureText(c).width / EM * (c === ' ' ? .7 : 1) }));
+    const m = cx.measureText(line);
+    return { chars, w: chars.reduce((s, c) => s + c.w, 0) + FTRACK * (chars.length - 1),
+      up: m.actualBoundingBoxAscent / EM, down: Math.max(0, m.actualBoundingBoxDescent / EM) };
+  }
+  let look = 'caps', edge = 0;            // lettering, and room kept free for a border
+  const TRACK = .40;                     // a wide groove shoves sand into its neighbour: T beside H, in real sand
+  function measure(line) {
+    const chars = [...line].map(c => ({ c, w: c === ' ' ? .22 : LET[c][0] }));
+    const ys = chars.filter(({ c }) => c !== ' ').flatMap(({ c }) => LET[c][1].split(/[ |]/).map(q => Number(q.split(',')[1])));
+    return { chars, w: chars.reduce((s, c) => s + c.w, 0) + TRACK * (chars.length - 1) + (look === 'slant' ? .2 : 0), up: Math.max(.62, ...ys), down: Math.max(0, -Math.min(0, ...ys)) };
+  }
+  // Biggest size at which every line's corners stay inside the circle.
+  function fit(lines) {
+    const ms = lines.map(fine ? measureFont : measure), GAP = fine ? .20 : .36;
+    const tall = ms.reduce((s, m) => s + m.up + m.down, 0) + GAP * (ms.length - 1);
+    let y = tall / 2, size = Infinity;
+    for (const m of ms) {
+      m.top = y; m.base = y - m.up; m.bot = m.base - m.down; y = m.bot - GAP;
+      size = Math.min(size, ((fine ? .90 : .85) - edge) / Math.hypot(m.w / 2, Math.max(Math.abs(m.top), Math.abs(m.bot))));
+    }
+    return { ms, size: Math.min(size, fine ? .62 : .70) };
+  }
+  function layout(text) {
+    const typed = text.split('\n').map(l => l.trim().replace(/\s+/g, ' ')).filter(Boolean);
+    if (typed.length > 1) return fit(typed);
+    const words = (typed[0] || '').split(' '), n = Math.min(words.length - 1, 9);
+    let best = null;
+    for (let bits = 0; bits < 1 << n; bits++) {
+      const lines = [words[0]];
+      for (let i = 1; i < words.length; i++) {
+        if (i <= n && bits >> (i - 1) & 1) lines.push(words[i]); else lines[lines.length - 1] += ' ' + words[i];
+      }
+      const f = fit(lines);
+      if (!best || f.size > best.size) best = f;
+    }
+    return best;
+  }
+  function shapeLine(kind, x, y, g) {    // table units
+    const o = [];
+    if (kind === 'star') for (let i = 0; i <= 10; i++) { const a = -Math.PI / 2 + Math.PI + i * Math.PI / 5, q = i % 2 ? .44 * g : 1.28 * g; o.push([x + q * Math.cos(a), y + q * Math.sin(a)]); }
+    else if (kind === 'flower') for (let i = 0; i <= 90; i++) { const a = Math.PI / 2 + i / 90 * TAU, q = g * (.74 + .36 * Math.cos(5 * (a - Math.PI / 2))); o.push([x + q * Math.cos(a), y + q * Math.sin(a)]); }
+    else for (let i = 0; i <= 60; i++) {
+      const t = Math.PI + i / 60 * TAU;
+      o.push([x + g * Math.sin(t) ** 3, y + g * (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t) + 2.5) / 16]);
+    }
+    return o;
+  }
+  function borderLine(kind) {
+    return Array.from({ length: 481 }, (_, i) => { const a = -Math.PI / 2 + i / 480 * TAU, q = kind === 'waves' ? .855 + .045 * Math.cos(20 * (a + Math.PI / 2)) : .88; return [q * Math.cos(a), q * Math.sin(a)]; });
+  }
+  function hearts(f, soft) {
+    // Fine lines rise above the shape they draw, so leave room where that would
+    // run into a bold groove already in the sand.
+    const under = soft && !fine ? .08 : 0, over = !soft && fine ? .08 : 0;
+    const spots = [];
+    for (const m of f.ms) {
+      const top = m.top * f.size, bot = m.bot * f.size, mid = (top + bot) / 2, half = m.w * f.size / 2 + .05;
+      const room = Math.sqrt(Math.max(0, (.93 - edge) ** 2 - (Math.abs(mid) + .10) ** 2)) - half;
+      if (room >= .22) for (const s of [-1, 1]) spots.push({ x: s * (half + room / 2), y: mid - under / 2, g: Math.min(room / 2 - .01, .15 - under / 4), room });
+    }
+    const hi = f.ms[0].top * f.size + .05 + over, lo = f.ms[f.ms.length - 1].bot * f.size - .05 - under;
+    const far = .89 - edge;
+    if (far - hi >= .24) spots.push({ x: 0, y: (hi + far) / 2, g: Math.min((far - hi) / 2 - .01, .17), room: far - hi });
+    if (lo + far >= .24) spots.push({ x: 0, y: (lo - far) / 2, g: Math.min((lo + far) / 2 - .01, .17), room: lo + far });
+    return spots.sort((a, b) => b.room - a.room).slice(0, 2);
+  }
+  function shapeFill(kind, x, y, g) {
+    cx.beginPath();
+    for (const [X, Y] of shapeLine(kind, x, y, g)) cx.lineTo((X + 1) * G / 2, (1 - Y) * G / 2);
+    cx.fill();
+  }
+
+  // Letters we can draw: capitals, with accents dropped. Tells which it could not.
+  function clean(text, small) {
+    // Small letters only exist for the plain alphabet; anything else goes to capitals.
+    if (small && [...text].every(c => /\s/.test(c) || LET[c] || LET[[...c.normalize('NFD')][0]])) text = [...text].map(c => LET[c] ? c : /\s/.test(c) ? c : [...c.normalize('NFD')][0]).join('');
+    else text = text.toLocaleUpperCase();
+    const missing = new Set();
+    const out = [...text.normalize('NFC')].map(c => {
+      if (/\s/.test(c) || LET[c]) return c;
+      const plain = [...c.normalize('NFD')][0];
+      if (LET[plain]) return plain;
+      if (!/[\ufe0f\u200d]/.test(c)) missing.add(c);
+      return '';
+    }).join('');
+    return { text: out, missing: [...missing] };
+  }
+
+  function dens(p, st) {
+    const d = [0];
+    for (let i = 1; i < p.length; i++) d.push(d[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]));
+    const T = d[d.length - 1], n = Math.floor(T / st) + 1, out = [];
+    for (let i = 0, k = 0; i <= n; i++) {
+      const t = T * i / n;
+      while (k < d.length - 2 && d[k + 1] < t) k++;
+      const f = d[k + 1] > d[k] ? (t - d[k]) / (d[k + 1] - d[k]) : 0;
+      out.push([p[k][0] + (p[k + 1][0] - p[k][0]) * f, p[k][1] + (p[k + 1][1] - p[k][1]) * f]);
+    }
+    return { p: out, T };
+  }
+  const inside = (x, y) => { const r = Math.max(1, Math.hypot(x, y)); return [x / r, y / r]; };
+  function lead(q, L) {
+    const p = q.filter((a, i) => !i || Math.hypot(a[0] - q[i - 1][0], a[1] - q[i - 1][1]) > 1e-5), out = [];
+    let prev = null;
+    for (let i = 0; i < p.length - 1; i++) {
+      let a = Math.atan2(p[i + 1][1] - p[i][1], p[i + 1][0] - p[i][0]);
+      if (prev !== null) {
+        while (a - prev > Math.PI) a -= TAU;
+        while (a - prev < -Math.PI) a += TAU;
+        const k = Math.floor(Math.abs(a - prev) / .35);
+        for (let j = 1; j <= k; j++) { const b = prev + (a - prev) * j / (k + 1); out.push(inside(p[i][0] + L * Math.cos(b), p[i][1] + L * Math.sin(b))); }
+      }
+      out.push(inside(p[i][0] + L * Math.cos(a), p[i][1] + L * Math.sin(a)));
+      prev = a;
+    }
+    return out;
+  }
+  function widestGap(p) {
+    const set = new Uint8Array(G * G);
+    for (const [x, y] of dens(p, .003).p) {
+      const X = Math.round((x + 1) * G / 2), Y = Math.round((1 - y) * G / 2);
+      if (X >= 0 && X < G && Y >= 0 && Y < G) set[Y * G + X] = 1;
+    }
+    const d = edt(set);
+    let m = 0;
+    for (let y = 0; y < G; y++) for (let x = 0; x < G; x++) if (Math.hypot(x - G / 2, y - G / 2) < .985 * G / 2) m = Math.max(m, d[y * G + x]);
+    return m / (G / 2);
+  }
+  // Bold shapes are items: closed walks entered from the row under them. Fine
+  // shapes are a height map that lifts the rows. Letters and hearts choose freely.
+  function compose(text, { shape, shapeStyle, border }) {
+    const f = layout(text), items = [], soft = shapeStyle === 'fine';
+    let hs = [], lifted = false;
+    if (shape !== 'none') for (let i = 0; i < 6 && !(hs = hearts(f, soft)).length; i++) f.size *= .94;
+    cx.setTransform(1, 0, 0, 1, 0, 0);
+    cx.fillStyle = '#000'; cx.fillRect(0, 0, G, G);
+    cx.fillStyle = '#fff'; cx.textBaseline = 'alphabetic'; cx.textAlign = 'left';
+    cx.font = `${f.size * G / 2}px SandLetters, sans-serif`;
+    for (const m of f.ms) {
+      let x = -m.w / 2;
+      for (const { c, w } of m.chars) {
+        if (fine) { cx.fillText(c, (x * f.size + 1) * G / 2, (1 - m.base * f.size) * G / 2); lifted = true; }
+        else if (c !== ' ') items.push(...walks(strokes(c).map(s => s.map(([a, b]) => [(x + a + (look === 'slant' ? .2 * b : 0)) * f.size, (m.base + b) * f.size]))));
+        x += w + (fine ? FTRACK : TRACK);
+      }
+    }
+    for (const h of hs) {
+      if (soft) { shapeFill(shape, h.x, h.y, h.g); lifted = true; } else items.push(...walks([shapeLine(shape, h.x, h.y, h.g)]));
+    }
+    if (border !== 'none') items.push(...walks([borderLine(border)]));
+    let lift = null;
+    if (lifted) {
+      const px = cx.getImageData(0, 0, G, G).data, outside = new Uint8Array(G * G);
+      for (let i = 0; i < outside.length; i++) outside[i] = px[i * 4] + px[i * 4 + 1] + px[i * 4 + 2] > 300 ? 0 : 1;
+      const d = edt(outside), R = .05 * G / 2, raw = new Float32Array(G * G);
+      for (let i = 0; i < raw.length; i++) raw[i] = Math.sqrt(Math.max(0, 1 - (1 - Math.min(d[i] / R, 1)) ** 2));
+      const H = blur(raw, G, .0156 * G / 2), amp = fine ? Math.min(.078, .235 * f.size) : .078;
+      lift = (x, y) => {
+        const X = Math.max(0, Math.min(G - 1.01, (x + 1) * G / 2)), Y = Math.max(0, Math.min(G - 1.01, (1 - y) * G / 2));
+        const i = X | 0, j = Y | 0, a = X - i, b = Y - j, o = j * G + i;
+        return amp * ((H[o] * (1 - a) + H[o + 1] * a) * (1 - b) + (H[o + G] * (1 - a) + H[o + G + 1] * a) * b);
+      };
+    }
+    return { items, lift, size: f.size };
+  }
+  function path(text, o) {
+    fine = o.fine; look = o.look; edge = o.border === 'none' ? 0 : .16;
+    return rake(compose(text, o));
+  }
+  // Loose lines in table units, as drawn. Lines that touch become one part.
+  const sketch = lines => rake({ items: walks(lines), lift: null, size: 1 });
+  function rake({ items, lift, size }) {
+    const rows = [], todo = items.map(w => ({ w, x: w[0][0], y: w[0][1] }));
+    for (let i = 0; i < 200; i++) { const a = Math.PI / 2 + TAU * i / 199; rows.push([Math.cos(a), Math.sin(a)]); }
+    let dir = 1;
+    for (let v = .999; v > -1; v -= .021) {
+      const w = Math.sqrt(Math.max(1 - v * v, 1e-6)), here = [];
+      const at = u => lift ? inside(u, v + lift(u, v) * Math.sqrt(Math.max(0, Math.min(1, (1 - Math.abs(u) / w) / .04)))) : [u, v];
+      for (let i = todo.length; i--;) if (todo[i].y - .03 >= v) here.push(...todo.splice(i, 1));
+      here.sort((a, b) => (a.x - b.x) * dir);
+      const n = Math.max(16, Math.round(w * 300));
+      let k = 0;
+      for (let i = 0; i < n; i++) {
+        const u = dir * (-w + 2 * w * i / (n - 1));
+        for (; k < here.length && (here[k].x - u) * dir <= 0; k++) rows.push(at(here[k].x), ...here[k].w, at(here[k].x));
+        rows.push(at(u));
+      }
+      for (; k < here.length; k++) rows.push(at(here[k].x), ...here[k].w, at(here[k].x));
+      dir = -dir;
+    }
+    let p = rows;
+    if (widestGap(p) > .032) {           // a plain sweep first, so nothing old is left
+      const n = Math.floor(1 / .034), pre = [];
+      for (let i = 0, N = n * 170; i < N; i++) { const f = i / (N - 1), a = f * n * TAU + Math.PI / 2; pre.push([f * Math.cos(a), f * Math.sin(a)]); }
+      p = pre.concat(rows);
+    }
+    p = lead(dens(p, .006).p, .030);
+    const T = dens(p, .1).T;
+    p = dens(p, Math.max(.0145, T / 23350)).p;
+    return { p, T, size };
+  }
+
+  // What the ball leaves behind: it trails the magnet, ploughs a wide groove
+  // and piles the sand either side.
+  function liveSand(W) {
+    const S = W / 2 - 6, br = .055 * S, lag = .035 * S, h = new Float32Array(W * W).fill(1), rc = Math.ceil(br * 1.8);
+    let bx = null, by = 0, mx = 0, my = 0;
+    const press = (x, y) => {
+      const X0 = Math.max(0, Math.floor(x - rc)), X1 = Math.min(W - 1, Math.ceil(x + rc)), Y0 = Math.max(0, Math.floor(y - rc)), Y1 = Math.min(W - 1, Math.ceil(y + rc));
+      let moved = 0, w = 0;
+      for (let Y = Y0; Y <= Y1; Y++) for (let X = X0; X <= X1; X++) {
+        const r = Math.hypot(X - x, Y - y) / br;
+        if (r < 1) { const z = 1.6 * r * r, i = Y * W + X; if (h[i] > z) { moved += h[i] - z; h[i] = z; } } else if (r < 1.8) w += 1.8 - r;
+      }
+      if (moved > 0) for (let Y = Y0; Y <= Y1; Y++) for (let X = X0; X <= X1; X++) {
+        const r = Math.hypot(X - x, Y - y) / br;
+        if (r >= 1 && r < 1.8) { const i = Y * W + X; h[i] = Math.min(2.2, h[i] + moved * (1.8 - r) / w); }
+      }
+    };
+    const move = (px, py) => {
+      const x = W / 2 + px * S, y = W / 2 - py * S;
+      if (bx === null) { bx = x; by = y; return; }
+      const dx = x - bx, dy = y - by, d = Math.hypot(dx, dy);
+      if (d <= lag) return;
+      bx = x - dx / d * lag; by = y - dy / d * lag;
+      press(bx, by);
+    };
+    const feed = (px, py) => {
+      const d = bx === null ? 0 : Math.hypot(px - mx, py - my), k = Math.max(1, Math.ceil(d / .008));
+      for (let i = 1; i <= k; i++) move(mx + (px - mx) * (bx === null ? 1 : i / k), my + (py - my) * (bx === null ? 1 : i / k));
+      mx = px; my = py;
+    };
+    const paint = (canvas, ghost, left) => {
+      const c = render(), g = canvas.getContext('2d'), Z = canvas.width;
+      g.save(); g.clearRect(0, 0, Z, Z);
+      g.beginPath(); g.arc(Z / 2, Z / 2, Z / 2, 0, 7); g.clip();
+      g.imageSmoothingQuality = 'high'; g.drawImage(c, 0, 0, Z, Z);
+      // A faint hint of what is still to come.
+      if (ghost?.complete && ghost.naturalWidth) { g.globalAlpha = .20 * left; g.drawImage(ghost, 0, 0, Z, Z); g.globalAlpha = 1; }
+      if (bx !== null) {
+        const q = Z / W, X = bx * q, Y = by * q, R = br * q * .62, l = g.createRadialGradient(X - R * .35, Y - R * .4, R * .1, X, Y, R);
+        l.addColorStop(0, '#ffffff'); l.addColorStop(.45, '#b9c4c6'); l.addColorStop(1, '#46545a');
+        g.shadowColor = 'rgba(0,0,0,.5)'; g.shadowBlur = R; g.fillStyle = l; g.beginPath(); g.arc(X, Y, R, 0, 7); g.fill();
+      }
+      g.restore();
+    };
+    const render = () => {
+    const s = blur(h, W, W / 320), c = document.createElement('canvas'); c.width = c.height = W;
+    const g = c.getContext('2d'), im = g.createImageData(W, W), n = Math.hypot(.6, .6, .55), k = 5.5 * W / 420;
+    for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) {
+      const i = y * W + x, gx = (s[y * W + Math.min(W - 1, x + 1)] - s[y * W + Math.max(0, x - 1)]) / 2 * k, gy = (s[Math.min(W - 1, y + 1) * W + x] - s[Math.max(0, y - 1) * W + x]) / 2 * k;
+      // Two lights, not one: a groove running straight at a single light vanishes,
+      // and the real table is lit from all around its rim.
+      const q = n * Math.sqrt(gx * gx + gy * gy + 1);
+      let v = .25 + 1.15 * (.62 * Math.max(0, gx * .6 + gy * .6 + .55) + .38 * Math.max(0, gy * .6 - gx * .6 + .55)) / q;
+      v = Math.min(1.25, v) * (.42 + .58 * Math.min(1.15, s[i]));
+      const out = Math.hypot(x - W / 2, y - W / 2) > W / 2 - 1.5;
+      im.data[i * 4] = out ? 18 : Math.min(255, v * 222); im.data[i * 4 + 1] = out ? 41 : Math.min(255, v * 205); im.data[i * 4 + 2] = out ? 45 : Math.min(255, v * 172); im.data[i * 4 + 3] = 255;
+    }
+    g.putImageData(im, 0, 0);
+    return c;
+    };
+    return { feed, move, paint, render };
+  }
+  function sandPicture(p, W) {
+    const sand = liveSand(W);
+    for (const [x, y] of dens(p, .008).p) sand.move(x, y);
+    return sand.render();
+  }
+  const rowsOf = p => p.map(([x, y]) => [(Math.atan2(y, x) + TAU) % TAU, Math.min(1, Math.hypot(x, y))]);
+  return { loadFont, clean, path, sketch, sandPicture, liveSand, rowsOf, widestGap, sandCode: () => `const document={createElement:()=>new OffscreenCanvas(1,1)};${blur}\n${liveSand}` };
+})();
