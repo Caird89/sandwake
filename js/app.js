@@ -6,11 +6,11 @@
 import { say, LIST_ROOM, NAME_ROOM, plainName, rgbOf, hexOf } from './words.js';
 import { readTrack, toPoints, pack, unpack } from './route.js';
 import { Deck } from './deck.js';
-import { patterns, use, freeNumber, OWN_FROM, OWN_TO, readSettings, writeSettings, bundle, unbundle, earlierApp, gone, linkedFile, linkFile, matchUp, SHARED } from './keep.js';
+import { patterns, use, freeNumber, OWN_FROM, OWN_TO, readSettings, writeSettings, bundle, unbundle, gone, linkedFile, linkFile, matchUp, SHARED } from './keep.js';
 import { SHAPES, drawShape, fromSVG, fromPhoto } from './shapes.js';
 import { MSG } from './letters.js';
 
-const BUILD = '20261230-list1';
+const BUILD = '20261230-clean1';
 const $ = q => document.querySelector(q), $$ = q => [...document.querySelectorAll(q)];
 const sleep = ms => new Promise(ok => setTimeout(ok, ms));
 const count = n => n.toLocaleString();
@@ -2984,13 +2984,6 @@ $('#importInput').addEventListener('change', async e => {
   if (!file) return;
   try { let all; try { all = JSON.parse(await file.text()); } catch { throw new Error('That is not a backup file'); } await bringIn(all); } catch (x) { oops(x); }
 });
-// The app this one replaces kept its things on this phone under other names.
-earlierApp().then(old => {
-  if (!old || !(old.patterns.length || old.pictures.length)) return;
-  $('#moveIn').classList.remove('hidden');
-  $('#moveInSays').textContent = `Drift Studio on this phone has ${old.patterns.length} patterns, ${old.pictures.length} pictures and messages and ${old.diary.length} diary days. This copies them here and leaves Drift Studio as it is.`;
-  press('#btnMoveIn', async () => { $('#btnMoveIn').disabled = true; await bringIn(old); });
-}).catch(() => {});
 
 // ======== how long a picture takes. The first guess comes from the length of the line;
 // after that the table teaches the app, picture by picture.

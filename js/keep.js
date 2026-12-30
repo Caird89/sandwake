@@ -61,21 +61,6 @@ export async function unbundle(data) {
   return n;
 }
 
-// ---- moving in. The earlier app on this phone kept its things under other names. They are
-// copied, never changed, so both keep working.
-export async function earlierApp() {
-  const there = await indexedDB.databases?.().catch(() => []) || [], has = name => there.some(d => d.name === name);
-  if (!has('drift-studio')) return null;
-  const peek = (name, box) => !has(name) ? [] : new Promise(done => {
-    const ask = indexedDB.open(name);
-    ask.onerror = () => done([]);
-    ask.onsuccess = async () => { try { done(await visit(ask.result, box, 'readonly', b => b.getAll())); } catch { done([]); } finally { ask.result.close(); } };
-  });
-  const said = key => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
-  return { format: KINDS[1], patterns: await peek('drift-studio', 'patterns'), pictures: await peek('drift-my-pictures', 'items'), diary: await peek('drift-diary', 'days'),
-    settings: said('drift-studio-settings'), colours: said('drift-studio-colours') };
-}
-
 // ---- two devices, one file. Each keeps the newer of anything both have, and remembers
 // for a while what was thrown away, so it does not come back from the other one.
 export const SHARED = ['hearts', 'listNames', 'listOrder', 'tableName'];
