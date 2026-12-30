@@ -10,7 +10,7 @@ import { patterns, use, freeNumber, OWN_FROM, OWN_TO, readSettings, writeSetting
 import { SHAPES, drawShape, fromSVG, fromPhoto } from './shapes.js';
 import { MSG } from './letters.js';
 
-const BUILD = '20261230-hours1';
+const BUILD = '20261230-tilt1';
 const $ = q => document.querySelector(q), $$ = q => [...document.querySelectorAll(q)];
 const sleep = ms => new Promise(ok => setTimeout(ok, ms));
 const count = n => n.toLocaleString();
