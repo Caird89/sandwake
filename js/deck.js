@@ -319,6 +319,8 @@ export class Deck extends EventTarget {
   async saveList(name, ids) {
     // Too many crash it, and a pattern it does not have stops it dead when its turn comes.
     if (!ids.length || ids.length > LIST_ROOM) throw new Error(`A playlist holds 1 to ${LIST_ROOM} pictures.`);
+    // Rewriting the list it is part way through makes the table lose the list and stop with fault 10.
+    if (this.now?.id && this.now.list === name && this.names.includes(name)) throw new Error('The table is part way through that playlist. Let this picture finish or play a different one, then try again.');
     const has = () => this.names.includes(name), n = this.seen.lists;
     await this.ask(say.saveList(name, ids, has()), `save the list ${name}`);
     if (!await this.until(() => this.seen.lists > n && has(), 4000)) await this.readLists();

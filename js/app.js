@@ -10,7 +10,7 @@ import { patterns, use, freeNumber, OWN_FROM, OWN_TO, readSettings, writeSetting
 import { SHAPES, drawShape, fromSVG, fromPhoto } from './shapes.js';
 import { MSG } from './letters.js';
 
-const BUILD = '20261230-stuck2';
+const BUILD = '20261230-list1';
 const $ = q => document.querySelector(q), $$ = q => [...document.querySelectorAll(q)];
 const sleep = ms => new Promise(ok => setTimeout(ok, ms));
 const count = n => n.toLocaleString();
@@ -1645,7 +1645,7 @@ async function openPicker({ name = null, title = '', picks = [] } = {}) {
     items.set(`s:${slot}`, { name: rec?.name || `Pattern ${slot}`, img: picOf(rec), slot });
   }
   pick = { name, keys: picks.filter(k => items.has(k)), items };
-  $('#pickTitle').textContent = name ? 'Edit playlist' : 'New playlist';
+  $('#pickTitle').textContent = name ? 'Edit playlist' : 'New playlist'; $('#btnPickSave').textContent = name ? 'Save' : 'Save and play';
   $('#pickName').value = name ? listTitle(name) : title;
   $('#pickSearch').value = '';
   $('#pickGrid').replaceChildren(...[...items].map(([key, x]) => {
@@ -1737,7 +1737,7 @@ $('#btnPickSave').addEventListener('click', async () => {
     drawSlots();
     go('lists');
     renderLists();
-    await playList(name);
+    if (pick.name) hint('Saved'); else await playList(name);      // changing one is not asking for it to start
   } catch (e) {
     hint(signal.aborted ? 'Cancelled. Anything already uploaded stays on the table.' : e.message || 'That did not work', true);
   } finally {
