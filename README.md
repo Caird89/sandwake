@@ -1,8 +1,28 @@
+<img src="logo-192.png" width="96" alt="">
+
 # Sandwake
 
-An app for HoMedics Drift sand tables: play and make patterns, set the light, wind down in the evening, breathe along, keep a sand diary. It runs in Chrome on Android and talks to the table over Bluetooth. There is no account and no server, and nothing you make leaves your phone.
+**[Open Sandwake](https://caird89.github.io/sandwake/)**
 
-Unofficial. Not connected with HoMedics.
+An app for HoMedics Drift sand tables, over Bluetooth. There is no account and no server, and what you make stays on your device.
+
+![The Patterns, Studio and Light screens](art/screens.jpg)
+
+- **59 designs** made for this table, and it plays the ones that came with it
+- **Write a message in the sand**, draw with your finger, or turn shapes, line art and photos into patterns
+- **Light:** any colour, fading, breathing, a heartbeat, or following music
+- **Evening:** dims the light, slows the ball and stops at bedtime
+- **Breathe** along with the lamp, and keep a **sand diary**
+- **Playlists** that can hold each finished picture before the next one wipes it
+
+## Use it
+
+1. Open the link in Chrome on Android, or in Chrome on a computer that has Bluetooth. Safari cannot use Bluetooth.
+2. Close any other app that is connected to the table.
+3. Tap Connect and pick your table.
+4. To install it, open the Chrome menu and choose Add to Home screen.
+
+It is made and tested on the 16 inch ST-300. Other sizes may work but have not been tried. Unofficial, and not connected with HoMedics.
 
 ## Files
 
