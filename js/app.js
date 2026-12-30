@@ -5,12 +5,13 @@
 
 import { say, LIST_ROOM, NAME_ROOM, plainName, rgbOf, hexOf } from './words.js';
 import { readTrack, toPoints, pack, unpack } from './route.js';
+import { LiveDraw } from './live.js';
 import { Deck } from './deck.js';
 import { patterns, use, freeNumber, OWN_FROM, OWN_TO, readSettings, writeSettings, bundle, unbundle, gone, linkedFile, linkFile, matchUp, SHARED } from './keep.js';
 import { SHAPES, drawShape, fromSVG, fromPhoto } from './shapes.js';
 import { MSG } from './letters.js';
 
-const BUILD = '20261230-tilt1';
+const BUILD = '20261230-live1';
 const $ = q => document.querySelector(q), $$ = q => [...document.querySelectorAll(q)];
 const sleep = ms => new Promise(ok => setTimeout(ok, ms));
 const count = n => n.toLocaleString();
@@ -2470,13 +2471,14 @@ pad.addEventListener('pointerdown', e => {
   e.preventDefault();
   pad.setPointerCapture(e.pointerId);
   live = { id: e.pointerId, sym: drawSym, p: [padPoint(e)] };
+  if (liveRun?.on) liveRun.add(live.p[0]);
   paintPad();
 });
 pad.addEventListener('pointermove', e => {
   if (!live || e.pointerId !== live.id) return;
   for (const ev of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) {
     const q = padPoint(ev), l = live.p[live.p.length - 1];
-    if (Math.hypot(q[0] - l[0], q[1] - l[1]) > .012) live.p.push(q);
+    if (Math.hypot(q[0] - l[0], q[1] - l[1]) > .012) { live.p.push(q); if (liveRun?.on) liveRun.add(q); }
   }
   paintPad();
 });
@@ -2503,6 +2505,30 @@ const padUp = e => {
 };
 pad.addEventListener('pointerup', padUp);
 pad.addEventListener('pointercancel', padUp);
+// ---- live drawing (experimental): the table follows the finger a few seconds behind
+let liveRun = null;
+$('#btnLive').addEventListener('click', async () => {
+  const btn = $('#btnLive'), note = $('#liveNote');
+  if (liveRun?.on) {
+    btn.disabled = true; note.textContent = 'Finishing what the table has left…';
+    await liveRun.stop(); return;
+  }
+  if (!deck.online) { hint('Connect to the table first', true); return; }
+  liveRun = new LiveDraw(deck, lay, (what, v) => {
+    if (what === 'piece') note.textContent = `Drawing live. ${v} piece${v === 1 ? '' : 's'} sent so far. Keep going, or press Stop.`;
+    if (what === 'end') {
+      btn.disabled = false; btn.textContent = 'Draw live on the table (experimental)';
+      note.textContent = v ? `Live drawing stopped: ${v.message}` : 'Live drawing finished. The table is back to its usual settings.';
+      if (v) hint(v.message, true);
+    }
+  });
+  lines = []; drawChanged();
+  try {
+    await liveRun.start();
+    btn.textContent = 'Stop live drawing';
+    note.textContent = 'Live. Draw on the pad above; the table follows a few seconds behind.';
+  } catch (e) { hint(e.message, true); liveRun = null; }
+});
 $('#btnDrawUndo').addEventListener('click', () => { lines.pop(); drawChanged(); });
 $('#btnDrawClear').addEventListener('click', () => {
   const old = lines;

@@ -285,6 +285,10 @@
         <input type="file" id="drawPhoto" accept="image/*" class="hidden">
         <div class="fld" style="margin-top:14px"><span>Repeat each line</span>
           <div class="seg" id="drawSym"><button data-n="1" class="on">Off</button><button data-n="2">Mirror</button><button data-n="4">4 times</button><button data-n="6">6 times</button></div></div>
+        <div class="card" id="liveBox" style="margin-top:14px;padding:12px">
+          <button class="btn full" id="btnLive">Draw live on the table (experimental)</button>
+          <div class="note" id="liveNote" style="margin:10px 0 0;text-align:center">The table follows your finger a few seconds behind. It cannot lift its ball, so lifting your finger draws a straight line to where you touch next. Start on a smooth table.</div>
+        </div>
         <button class="btn primary full" id="btnDrawShow" disabled>Show it in sand</button>
         <canvas id="drawPic" width="420" height="420" class="hidden"></canvas>
         <div class="note" id="drawNote" style="text-align:center;margin:12px 0 0">Simple shapes with some space between the lines come out best.</div>

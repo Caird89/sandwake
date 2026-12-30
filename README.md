@@ -17,6 +17,7 @@ An app for HoMedics Drift sand tables, over Bluetooth. There is no account and n
 - **Breathe** along with the lamp, and keep a **sand diary**
 - **Playlists and random play** that can wait between pictures, so each one stays in the sand for a while
 - **Tells you** when a picture gets stuck, or when the table stops by itself after 8 hours
+- **Draw live (experimental):** the table follows your finger a few seconds behind, in short pieces
 
 ## Use it
 
