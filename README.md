@@ -6,6 +6,8 @@
 
 An app for HoMedics Drift sand tables, over Bluetooth. There is no account and no server, and what you make stays on your device.
 
+<p align="center"><img src="art/kraken.jpg" width="420" alt="The Kraken design drawn in the sand"></p>
+
 ![The Patterns, Studio and Light screens](art/screens.jpg)
 
 - **59 designs** made for this table, and it plays the ones that came with it
