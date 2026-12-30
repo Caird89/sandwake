@@ -10,7 +10,7 @@ import { patterns, use, freeNumber, OWN_FROM, OWN_TO, readSettings, writeSetting
 import { SHAPES, drawShape, fromSVG, fromPhoto } from './shapes.js';
 import { MSG } from './letters.js';
 
-const BUILD = '20261230-stuck1';
+const BUILD = '20261230-stuck2';
 const $ = q => document.querySelector(q), $$ = q => [...document.querySelectorAll(q)];
 const sleep = ms => new Promise(ok => setTimeout(ok, ms));
 const count = n => n.toLocaleString();
@@ -250,14 +250,15 @@ function watchStill(s) {
   if (!still || still.id !== s.id || still.p !== s.done) {
     if (still?.told) $('#trouble').classList.add('hidden');
     const gap = still?.id === s.id && !still.told ? Math.max(still.most, now - still.at) : 0;
-    still = { id: s.id, p: s.done, at: now, reports: 0, most: gap };
+    still = { id: s.id, p: s.done, at: now, reports: 0, most: gap, steps: still?.id === s.id ? still.steps + 1 : 0 };
     return;
   }
   still.reports++;
   // A picture with few points moves on in big steps, so allow for the longest one so far.
-  if (still.told || still.reports < 40 || now - still.at < Math.max(5 * 60000, still.most * 3)) return;
+  const steady = still.steps > 30 && still.most < 20000;      // it was ticking along nicely, so a stop stands out
+  if (still.told || still.reports < 40 || now - still.at < (steady ? 90000 : Math.max(5 * 60000, still.most * 3))) return;
   still.told = true;
-  stuck(s, Math.round((now - still.at) / 60000)).catch(oops);
+  stuck(s, Math.max(1, Math.round((now - still.at) / 60000))).catch(oops);
 }
 async function stuck(s, mins) {
   const name = nameOf(s.id);
@@ -265,17 +266,17 @@ async function stuck(s, mins) {
   keepTrail({ codes: ['stuck'], text: `no movement at ${(s.done / 100).toFixed(1)}% for ${mins} minutes` });
   const says = paused => {
     $('#trouble').classList.remove('hidden', 'warn');
-    $('#troubleName').textContent = 'The ball stopped moving';
-    $('#troubleSays').textContent = `${name} has been at the same spot for ${mins} minutes. ${paused ? 'It is paused now.' : 'It would not pause.'} Unplug the table and check that nothing is in the way of the ball. Plug it back in, let it find its place, then connect and play it again.`;
+    $('#troubleName').textContent = 'The picture is stuck';
+    $('#troubleSays').textContent = `${name} has not got any further for ${mins} ${mins === 1 ? 'minute' : 'minutes'}. ${paused ? 'It is paused now.' : 'It would not pause, so unplug the table.'} If the ball was racing in circles, that picture is damaged at this spot, so play a different one. If it was sitting still, unplug the table and check that nothing is in its way.`;
     $('#npAlarmHide').onclick = () => $('#trouble').classList.add('hidden');
   };
   stopRun();
   if (deck.now?.motion === 1) await deck.playPause().catch(() => {});
   await sleep(1200); await deck.look();
   says(deck.now?.motion !== 1);
-  if (!document.hidden) { hint('The ball stopped moving. See the Table screen', true); return; }
+  if (!document.hidden) { hint('The picture is stuck. See the Table screen', true); return; }
   if (settings.eve?.before || settings.morn?.drawing) return;
-  try { if (Notification.permission === 'granted') await (await navigator.serviceWorker.ready).showNotification('The ball stopped moving', { body: 'Sandwake paused the table. Have a look at it.', icon: 'logo-192.png', tag: 'sandwake-stuck' }); } catch (e) { deck.note('BUZZ', e.message); }
+  try { if (Notification.permission === 'granted') await (await navigator.serviceWorker.ready).showNotification('The picture is stuck', { body: 'Sandwake paused the table. Have a look at it.', icon: 'logo-192.png', tag: 'sandwake-stuck' }); } catch (e) { deck.note('BUZZ', e.message); }
 }
 deck.addEventListener('now', e => watchStill(e.detail));
 
