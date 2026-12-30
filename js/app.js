@@ -10,7 +10,7 @@ import { patterns, use, freeNumber, OWN_FROM, OWN_TO, readSettings, writeSetting
 import { SHAPES, drawShape, fromSVG, fromPhoto } from './shapes.js';
 import { MSG } from './letters.js';
 
-const BUILD = '20261230-clean1';
+const BUILD = '20261230-hours1';
 const $ = q => document.querySelector(q), $$ = q => [...document.querySelectorAll(q)];
 const sleep = ms => new Promise(ok => setTimeout(ok, ms));
 const count = n => n.toLocaleString();
@@ -279,6 +279,27 @@ async function stuck(s, mins) {
   try { if (Notification.permission === 'granted') await (await navigator.serviceWorker.ready).showNotification('The picture is stuck', { body: 'Sandwake paused the table. Have a look at it.', icon: 'logo-192.png', tag: 'sandwake-stuck' }); } catch (e) { deck.note('BUZZ', e.message); }
 }
 deck.addEventListener('now', e => watchStill(e.detail));
+
+// ======== HoMedics says the table stops by itself after 8 hours of drawing, and starts again
+// from the app or a short press of the power button on its back. Add up the time spent
+// drawing and, if it then goes quiet for good, say why.
+let drawn = 0, drawnAt = 0, quietAt = 0;
+function watchHours(s) {
+  const now = Date.now();
+  if (s.motion === 1 && s.id) { if (drawnAt) drawn += Math.min(now - drawnAt, 10000); drawnAt = now; quietAt = 0; return; }
+  drawnAt = 0;
+  if (s.id) { quietAt = 0; return; }                    // paused part way: keep the count
+  quietAt ||= now;
+  if (now - quietAt < 30000) return;                    // between two pictures it is idle for a moment
+  const hours = drawn / 3600000;
+  drawn = 0;
+  if (hours < 7.25) return;
+  const words = `The table stopped after about ${hours.toFixed(1)} hours of drawing. HoMedics says it stops by itself after 8 hours. Tap Play, or press the power button on its back once, to start it again.`;
+  deck.note('EIGHT', `quiet after ${hours.toFixed(2)} hours of drawing`);
+  if (!document.hidden) { hint(words, true); return; }
+  (async () => { try { if (Notification.permission === 'granted') await (await navigator.serviceWorker.ready).showNotification('The table stopped', { body: words, icon: 'logo-192.png', tag: 'sandwake-eight' }); } catch (e) { deck.note('BUZZ', e.message); } })();
+}
+deck.addEventListener('now', e => watchHours(e.detail));
 
 // ======== what it is drawing
 
