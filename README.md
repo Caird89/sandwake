@@ -10,7 +10,7 @@ An app for HoMedics Drift sand tables, over Bluetooth. There is no account and n
 
 ![The Patterns, Studio and Light screens](art/screens.jpg)
 
-- **59 designs** made for this table, and it plays the ones that came with it
+- **60 designs** made for this table, and it plays the ones that came with it
 - **Write a message in the sand**, draw with your finger, or turn shapes, line art and photos into patterns
 - **Light:** any colour, fading, breathing, a heartbeat, or following music
 - **Evening:** dims the light, slows the ball and stops at bedtime

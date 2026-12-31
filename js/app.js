@@ -5,13 +5,13 @@
 
 import { say, LIST_ROOM, NAME_ROOM, plainName, rgbOf, hexOf } from './words.js';
 import { readTrack, toPoints, relay, pack, unpack } from './route.js';
-import { LiveDraw } from './live.js';
+import { LiveDraw, SLOTS } from './live.js';
 import { Deck } from './deck.js';
 import { patterns, use, freeNumber, OWN_FROM, OWN_TO, readSettings, writeSettings, bundle, unbundle, gone, linkedFile, linkFile, matchUp, SHARED } from './keep.js';
 import { SHAPES, drawShape, fromSVG, fromPhoto } from './shapes.js';
 import { MSG } from './letters.js';
 
-const BUILD = '20261230-live2';
+const BUILD = '20261231-ring1';
 const $ = q => document.querySelector(q), $$ = q => [...document.querySelectorAll(q)];
 const sleep = ms => new Promise(ok => setTimeout(ok, ms));
 const count = n => n.toLocaleString();
@@ -26,7 +26,7 @@ const chosen = new Set(); let choosing = false;    // ticking several on the Pat
 let work = { source: 'generator', sourceName: '', rows: null, points: null, busy: false };
 let stopper = null;                                // cancels the upload that is running
 const known = slot => shelf.find(q => q.slot === slot);
-function keep(change) { Object.assign(settings, change, SHARED.some(k => k in change) ? { sharedAt: Date.now() } : null); writeSettings(settings); }
+function keep(change) { if ('rotationDeg' in change || 'reverseWinding' in change) change.layAt = Date.now(); Object.assign(settings, change, SHARED.some(k => k in change) ? { sharedAt: Date.now() } : null); writeSettings(settings); }
 
 // ======== the frame around it all
 
@@ -124,6 +124,12 @@ async function connect({ auto = false } = {}) {
     if (deck.now?.lamp && !settings.pulse && !settings.eve?.on) { keep({ lastBrightness: deck.now.lamp }); slideTo('#sldLamp', '#saysLamp', percent, deck.now.lamp); }
     await deck.readSlots();
     await deck.look();
+    // A live drawing that lost the table half way leaves its spare pictures and the loop setting behind.
+    if (settings.liveOn && !liveRun?.on) {
+      if (settings.liveOn.carryOn) await deck.carryOn(true).catch(() => {});
+      for (const id of SLOTS) if (deck.slots.includes(id) && deck.now?.id !== id) await deck.erase(id).catch(() => {});
+      keep({ liveOn: null });
+    }
     drawSlots();
   } catch (e) {
     if (!deck.online) linkLook('off');
@@ -151,7 +157,7 @@ $('#tableName').addEventListener('change', () => { keep({ tableName: $('#tableNa
 // unfinished. While the phone is running the light or an evening it also tries from
 // the background.
 let rejoinTries = 0, rejoinId = 0;
-const mustRejoin = () => Boolean(settings.eve?.on || settings.pulse || settings.run || mornSoon());
+const mustRejoin = () => Boolean(settings.eve?.on || settings.pulse || settings.run || turnStop || liveRun?.on || mornSoon());
 async function rejoin() {
   const id = ++rejoinId;
   if (deck.chosenOff || deck.online || (document.hidden && !mustRejoin())) return;
@@ -190,12 +196,24 @@ function showLog() {
   const n = deck.now;
   $('#aboutLink').textContent = [n?.firmware && `Table software ${n.firmware}${n.driver ? ` and ${n.driver}` : ''}`, `${count(deck.heard)} messages heard, ${count(deck.told)} sent`, deck.ports.length && `Bluetooth: ${deck.ports.join(', ')}`].filter(Boolean).join('\n');
   const box = $('#logBox');
-  box.textContent = deck.log.slice(-200).map(logLine).join('\n') || 'Nothing yet.';
+  box.textContent = (logBefore && deck.log.length < 200 ? `Before the last refresh: ${logBefore.split('\n').slice(-60).join('\n')}\n\nSince then:\n` : '') + (deck.log.slice(-200).map(logLine).join('\n') || 'Nothing yet.');
   box.scrollTop = box.scrollHeight;
 }
+// The log lasts through a refresh, so what went wrong just before it is still there to read.
+const LOG_KEY = 'sandwake-log';
+let logBefore = '', logKept = 0;
+try { logBefore = localStorage.getItem(LOG_KEY) || ''; } catch { /* no storage: only this visit's */ }
+function keepLog() {
+  if (!deck.log.length || deck.log.at(-1).at === logKept) return;
+  logKept = deck.log.at(-1).at;
+  try { localStorage.setItem(LOG_KEY, `${new Date().toLocaleString()}, build ${BUILD}\n${deck.log.slice(-400).map(logLine).join('\n')}`.slice(-60000)); } catch { /* full: it lasts until closed */ }
+}
+setInterval(keepLog, 20000);
+addEventListener('pagehide', keepLog);
+document.addEventListener('visibilitychange', () => { if (document.hidden) keepLog(); });
 let logSoon = 0;
 deck.addEventListener('log', () => { if (!logSoon && isOpen('settings')) logSoon = setTimeout(() => { logSoon = 0; showLog(); }, 400); });
-$('#btnCopyLog').addEventListener('click', () => copy(`build ${BUILD}\n${$('#aboutLink').textContent}\n${deck.log.map(logLine).join('\n')}`, 'Log copied'));
+$('#btnCopyLog').addEventListener('click', () => copy(`build ${BUILD}\n${$('#aboutLink').textContent}\n${deck.log.map(logLine).join('\n')}${logBefore ? `\n\nBefore the last refresh: ${logBefore}` : ''}`, 'Log copied'));
 
 // Some faults stay until the plug is pulled, and until then the table will not play. So
 // they are shown plainly, with the one thing that helps.
@@ -304,9 +322,12 @@ deck.addEventListener('now', e => watchHours(e.detail));
 
 // ======== what it is drawing
 
+let idWas = null;
 const PLAY = 'M8 5v14l11-7z', PAUSE = 'M6 5h4v14H6zM14 5h4v14h-4z';
 deck.addEventListener('now', ({ detail: now }) => {
-  if (now.id && now.id !== settings.lastSlot) keep({ lastSlot: now.id });
+  // How it was turned when it started: the sand keeps that, even if it is sent again turned.
+  if (now.id && !SLOTS.includes(now.id) && (now.id !== settings.lastSlot || idWas === 0)) keep({ lastSlot: now.id, lastTurn: known(now.id)?.geometry ? layOf(known(now.id)).turn : 0 });
+  idWas = now.id;
   // When a drawing ends the table reports pattern 0. Its picture is still in the sand,
   // so keep showing that one.
   const over = !now.id && settings.lastSlot > 0, id = now.id || settings.lastSlot || 0, part = over ? 1 : now.done / 10000;
@@ -329,7 +350,20 @@ deck.addEventListener('now', ({ detail: now }) => {
 
 // The app takes on the colour of the lamp, kept dark enough to read on.
 const showLevel = v => $('#npRing').style.setProperty('--lvl', v / 100);      // the ring of light follows the lamp, beats included
+// While the colours fade, a thin inner ring shows the one coming up. The table goes through its own
+// list; if it is seen taking another order, that is remembered.
+let inkWas = null;
+function showNextInk(s) {
+  const ring = $('#npNext'), list = [...new Map((deck.inks || []).filter(c => c.token !== 'Temp').map(c => [c.token, c.color])).entries()];
+  if (s?.ink && inkWas && s.ink !== inkWas && s.fade) { const after = settings.inkAfter || {}; if (after[inkWas] !== s.ink) keep({ inkAfter: { ...after, [inkWas]: s.ink } }); }
+  inkWas = s?.fade ? s.ink : null;
+  const i = list.findIndex(([t]) => t === s?.ink), seen = settings.inkAfter?.[s?.ink], next = list.find(([t]) => t === seen) || list[(i + 1) % list.length];
+  const on = Boolean(deck.online && s?.fade && s.lamp && i >= 0 && list.length > 1 && !settings.pulse);
+  ring.classList.toggle('on', on);
+  if (on) ring.style.setProperty('--next', next[1]);
+}
 function setGlow(s) {
+  showNextInk(s);
   const root = document.documentElement.style, { r = 0, g = 0, b = 0 } = s?.rgb || {}, top = Math.max(r, g, b), bar = document.querySelector('meta[name=theme-color]');
   if (!deck.online || !top || !s.lamp || s.power === false) {   // not s.sleep: this table sets it while drawing
     root.removeProperty('--lamp'); root.removeProperty('--glow'); root.removeProperty('--glow2'); bar?.setAttribute('content', '#154045'); return; }
@@ -805,14 +839,14 @@ async function holdScreen(on) {
 }
 // One choice for what the light does. Breathing and heartbeat can also fade colours.
 const MODE_TEXT = { steady: 'Stays on the colour you pick.', fade: 'Moves slowly from one colour to the next.', breath: 'Slowly brightens and dims.', heart: 'Two pulses, then a rest.',
-  music: 'Your phone listens and the light follows the beat. Nothing is recorded or sent anywhere. Keep the app open.' };
+  music: 'This device listens and the light follows the beat. Nothing is recorded or sent anywhere. Keep the app open.' };
 // Trying a colour stops the fading, so its settings stay open while a list is being made.
 let fadeOpen = false;
 function showPulse() {
   const own = Boolean(settings.breath), shift = $('#swShift').classList.contains('on'), mode = own ? 'breath' : settings.pulse || (shift || fadeOpen ? 'fade' : 'steady');
   for (const [id, m] of [['#swSteady', 'steady'], ['#swFade', 'fade'], ['#swBreath', 'breath'], ['#swHeart', 'heart'], ['#swMusic', 'music']]) flip($(id), m === mode);
   flip($('#swOwn'), own);
-  $('#modeNote').textContent = mode === 'fade' && !shift ? 'Showing the colour you picked. Add it to the list, or tap Fade colours to start fading again.' : `${MODE_TEXT[mode]}${settings.pulse && mode !== 'music' ? ' Your phone runs this, so keep it near the table.' : ''}`;
+  $('#modeNote').textContent = mode === 'fade' && !shift ? 'Showing the colour you picked. Add it to the list, or tap Fade colours to start fading again.' : `${MODE_TEXT[mode]}${settings.pulse && mode !== 'music' ? ' This device runs this, so keep it near the table.' : ''}${settings.pulse && work.busy ? ' Uploads come first: the light joins in when they are done.' : ''}`;
   for (const [id, on] of [['#breathRow', mode === 'breath'], ['#paceRow', !own], ['#heartRow', mode === 'heart'], ['#musicRow', mode === 'music'],
     ['#shiftRow', mode === 'breath' || mode === 'heart'], ['#fadeRow', (shift && mode !== 'music') || mode === 'fade'], ['#backRow', mode === 'heart' || (mode === 'breath' && !own)]]) $(id).classList.toggle('hidden', !on);
 }
@@ -1252,10 +1286,10 @@ function slotSheet(slot) {
     button(box, 'Rename', 'ghost', () => renameSlot(slot));
     if (rec?.geometry) button(box, 'Open in Studio', 'ghost', () => {
       shut();
-      work = { source: 'library', sourceName: rec.name, rows: null, points: unpack(rec.geometry), lay: rec.settings, busy: false };
+      work = { source: 'library', sourceName: rec.name, rows: null, points: null, laid: { points: unpack(rec.geometry), was: layOf(rec) }, busy: work.busy };
       $('#workName').value = rec.name; $('#workSlot').value = slot; ownSpot = true;
       go('studio'); $('#v-studio').classList.remove('home');
-      showTray(); showSize(); freeButtons();
+      build();
     });
     button(box, 'Delete from table', 'danger', () => { shut(); eraseSlot(slot); }).disabled = !here || !deck.online || work.busy;
     if (rec) button(box, 'Forget its name and picture', 'ghost', async () => { shut(); await patterns.drop(slot); gone(settings, `p:${slot}`); keep({}); await readShelf(); drawSlots(); hint('Forgotten on this device'); });
@@ -1275,11 +1309,17 @@ function renameSlot(slot) {
 async function eraseSlot(slot) {
   if (slot < OWN_FROM && !await sure('Delete a built-in pattern?', 'This one came with the table. This app cannot put it back.', 'Delete it')) return;
   try {
+    const name = nameOf(slot), within = deck.lists.filter(l => l.ids.includes(slot));
+    if (deck.now?.id === slot) throw new Error('That one is drawing right now. Stop it or let it finish first.');
+    if (deck.now?.id && within.some(l => l.name === deck.now.list)) throw new Error(`${name} is in the playlist that is playing. Play something else first, then delete it.`);
+    // Out of the playlists first: the table raises a lasting fault when one reaches a pattern that is gone.
+    for (const { name: list, ids } of within) {
+      const left = ids.filter(i => i !== slot);
+      if (left.length) await deck.saveList(list, left); else { await deck.dropList(list); deck.lists = deck.lists.filter(l => l.name !== list); renderLists(); }
+      await sleep(400);
+    }
     const done = await deck.erase(slot);
-    if (done === false) throw new Error(`${nameOf(slot)} is still on the table. Try again in a moment.`);
-    const name = nameOf(slot);
-    // The table raises a fault when a playlist reaches a pattern that is gone.
-    for (const { name: list, ids } of [...deck.lists]) { const left = ids.filter(i => i !== slot); if (left.length && left.length < ids.length) await deck.saveList(list, left); }
+    if (done === false) throw new Error(`${name} is still on the table. Try again in a moment.`);
     if (slot >= OWN_FROM) { await patterns.drop(slot); gone(settings, `p:${slot}`); keep({}); await readShelf(); }
     if (settings.lastSlot === slot) keep({ lastSlot: 0 });
     renderMine();
@@ -1467,7 +1507,7 @@ function renderLists() {
 // goes away the picture simply stays in the sand.
 const HOLDS = [['Off', 0], ['5 min', 5], ['10 min', 10], ['30 min', 30], ['1 hour', 60], ['2 hours', 120], ['I choose', -1]], FOREVER = 8e15;
 const holdMins = () => HOLDS.some(h => h[1] === settings.hold) ? settings.hold : 0;
-const nameOf = id => known(id)?.name || `Pattern ${id}`;
+const nameOf = id => SLOTS.includes(id) ? 'Live drawing' : known(id)?.name || `Pattern ${id}`;
 const setRun = o => { keep({ run: o ? { ...settings.run, ...o } : null }); if (!settings.run?.wait) $('#holdBar').classList.add('hidden'); };
 // The same choice sits on the Table screen and among the playlists.
 const onlyHearts = () => settings.mixFrom === 'fav';
@@ -1942,6 +1982,7 @@ async function addDay(slot, at = Date.now()) {
 // the app was closed is written down when the table is next seen.
 let seenSave = 0, seenNow = null;
 function watchFinish(s) {
+  if (SLOTS.includes(s.id)) return;
   const was = seenNow || settings.drawing, p = s.done ?? 0, now = Date.now();
   if (s.motion === 1 && s.id) {
     if (was && was.slot !== s.id) ended(was, now);
@@ -2470,7 +2511,7 @@ function padPoint(e) {
   return [x * k, y * k];
 }
 pad.addEventListener('pointerdown', e => {
-  if (live || work.busy) return;         // one finger at a time
+  if (live || (work.busy && !liveRun?.on)) return;         // one finger at a time
   e.preventDefault();
   pad.setPointerCapture(e.pointerId);
   live = { id: e.pointerId, sym: drawSym, p: [padPoint(e)] };
@@ -2516,21 +2557,26 @@ $('#btnLive').addEventListener('click', async () => {
     btn.disabled = true; note.textContent = 'Finishing what the table has left…';
     await liveRun.stop(); return;
   }
-  if (!deck.online) { hint('Connect to the table first', true); return; }
+  if (!linked() || !idle()) return;
+  if (settings.eve?.on) { hint('End the evening first', true); return; }
+  stopRun();
   liveRun = new LiveDraw(deck, lay, (what, v) => {
     if (what === 'piece') note.textContent = `Drawing live. ${v} piece${v === 1 ? '' : 's'} sent so far. Keep going, or press Stop.`;
     if (what === 'end') {
+      work.busy = false; freeButtons(); if (deck.online) keep({ liveOn: null });
       btn.disabled = false; btn.textContent = 'Draw live on the table (experimental)';
       note.textContent = v ? `Live drawing stopped: ${v.message}` : 'Live drawing finished. The table is back to its usual settings.';
       if (v) hint(v.message, true);
     }
   });
   lines = []; $('#drawSym button[data-n="1"]').click(); drawChanged();      // one line only: no repeats while live
+  work.busy = true; freeButtons();
+  keep({ liveOn: { carryOn: deck.now?.carryOn !== false }, lastSlot: 0 });
   try {
     await liveRun.start();
     btn.textContent = 'Stop live drawing';
     note.textContent = 'Live. Draw on the pad above. The table starts after about 6 seconds.';
-  } catch (e) { hint(e.message, true); liveRun = null; }
+  } catch (e) { hint(e.message, true); liveRun = null; work.busy = false; freeButtons(); keep({ liveOn: null }); }
 });
 $('#btnDrawUndo').addEventListener('click', () => { lines.pop(); drawChanged(); });
 $('#btnDrawClear').addEventListener('click', () => {
@@ -2771,7 +2817,7 @@ async function showAll() {
   if (allRun || !left) return;
   btn.classList.remove('busy');
   // Pictures put there by another phone or computer: this one cannot tell which are up already.
-  const strange = deck.online ? deck.slots.filter(n => n >= OWN_FROM && !known(n)).length : 0;
+  const strange = deck.online ? deck.slots.filter(n => n >= OWN_FROM && !known(n) && !SLOTS.includes(n)).length : 0;
   if (strange && left.length) {
     btn.disabled = true; btn.textContent = 'Bring in your backup first';
     $('#allNote').textContent = `The table already has ${strange} of your own pictures, put there from another device. Restore your backup in Settings so this one knows them, or they would go up twice.`;
@@ -2937,16 +2983,16 @@ async function openFile(file, again = false) {
   says(src === 'image' ? 'Turning it into sand\u2026' : 'Reading it\u2026');
   await sleep(20);                                 // let that show before the heavy part
   try {
-    let rows, points = null;
+    let rows, laid = null;
     if (src === 'image') { lastPhoto = file; rows = await fromPhoto(file, { lines: +$('#imgTurns').value, depth: +$('#imgAmp').value / 100, flip: $('#swInvert').classList.contains('on') }); }
     else if (src === 'svg') rows = fromSVG(await file.text());
-    else { const t = readTrack(await file.text()); if (!t.rows.length) throw new Error('There is no pattern in that file'); if (t.ready) points = t.rows; else rows = t.rows; }
+    else { const t = readTrack(await file.text()); if (!t.rows.length) throw new Error('There is no pattern in that file'); if (t.ready) laid = { points: t.rows, was: { turn: 0, mirror: false } }; else rows = t.rows; }
     if (mine !== galPick) return;                  // something else was chosen meanwhile
-    Object.assign(work, { rows: rows || null, points, ready: Boolean(points), sourceName: file.name });
+    Object.assign(work, { rows: rows || null, points: null, laid, sourceName: file.name });
     if (!again) $('#workName').value = file.name.replace(/\.\w+$/, '').slice(0, 40);
     says(file.name);
     buildSoon();
-  } catch (e) { if (mine !== galPick) return; work.rows = work.points = null; says(''); oops(e); showTray(); freeButtons(); }
+  } catch (e) { if (mine !== galPick) return; work.rows = work.points = work.laid = null; says(''); oops(e); showTray(); freeButtons(); }
 }
 const photoAgain = () => { if (work.source === 'image' && lastPhoto) openFile(lastPhoto, true); };
 onSlide('#imgTurns', '#imgTurnsVal', String, photoAgain);
@@ -2970,7 +3016,7 @@ press('#btnUp', () => {
   if (rec?.geometry) pic = sandOf(unpack(rec.geometry), rec.settings, 420).toDataURL('image/webp', .8);
   else pic = picOf(rec);
   if (!pic) { hint('Draw a picture with a clear top first, like an animal or a word', true); return; }
-  const had = rec.geometry ? rec.settings?.rotationDeg ?? 0 : 0;       // turned already when it was sent
+  const had = settings.lastTurn ?? (rec.geometry ? layOf(rec).turn : 0);       // turned already when it was drawn
   panel('Which way is up?', box => {
     remark(box, `This is \u201c${nameOf(slot)}\u201d the right way up. Stand where you usually look at the table and slide until it matches the sand.`);
     const img = make('img', { src: pic, alt: '', id: 'upPic' }), dial = make('input', { type: 'range', id: 'upDial', min: -180, max: 180, step: 1, value: 0 }), says = remark(box, '');
@@ -2987,7 +3033,7 @@ press('#btnUp', () => {
       turnIt.textContent = o ? `I will turn the table ${Math.abs(o)}\u00b0 ${o > 0 ? 'counter-clockwise' : 'clockwise'}` : 'It is upright';
       sendIt.classList.toggle('hidden', !o);
     };
-    const set = (deg, words) => { keep({ rotationDeg: deg }); slideTo('#layTurn', '#layTurnVal', degrees, deg); if (work.rows?.length) build(); shut(); hint(words); showTurn(); };
+    const set = (deg, words) => { keep({ rotationDeg: deg }); slideTo('#layTurn', '#layTurnVal', degrees, deg); if (work.rows?.length || work.laid) build(); shut(); hint(words); showTurn(); };
     const turnIt = button(box, '', 'primary', () => set(0, off() ? 'Turn the whole table by hand. Every picture then comes out upright.' : 'Good, nothing to change'));
     const sendIt = button(box, 'Turn my new pictures instead', 'ghost', () => set(off(), 'Pictures you upload from now on are turned to match'));
     remark(box, 'Turning the table fixes everything, also the pictures it came with. The other way only changes pictures you upload from now on.');
@@ -2999,7 +3045,7 @@ press('#btnUp', () => {
 const layOf = rec => ({ turn: rec.settings?.rotationDeg ?? 0, mirror: Boolean(rec.settings?.reverseWinding) });
 function toTurn() {
   const { turn, mirror } = lay();
-  return shelf.filter(q => q.slot >= OWN_FROM && q.geometry && deck.slots.includes(q.slot) && (round180(layOf(q).turn - turn) !== 0 || layOf(q).mirror !== mirror));
+  return shelf.filter(q => q.slot >= OWN_FROM && q.geometry && (deck.slots.includes(q.slot) || settings.turnMid === q.slot) && (round180(layOf(q).turn - turn) !== 0 || layOf(q).mirror !== mirror));
 }
 let turnStop = null;
 function showTurn() {
@@ -3011,29 +3057,38 @@ function showTurn() {
 press('#btnTurnAll', async () => {
   if (turnStop) { turnStop.abort(); $('#btnTurnAll').disabled = true; $('#turnNote').textContent = 'Stopping after this one\u2026'; return; }
   if (!linked() || !idle()) return;
-  const list = toTurn(), { turn, mirror } = lay(), missed = [];
+  if (settings.eve?.on) { hint('End the evening first', true); return; }
+  const list = toTurn(), { turn, mirror } = lay(), missed = [], went = Boolean(deck.now?.id && deck.now.carryOn);
   if (!list.length) return showTurn();
+  if (went && !await sure('Stop after this picture?', 'The table must not move on to a picture while it is being sent. It finishes the one it is drawing, and goes on as before when all are done.', 'Go ahead')) return;
   turnStop = new AbortController(); work.busy = true; freeButtons();
   $('#btnTurnAll').textContent = 'Stop'; $('#turnBar').parentElement.classList.remove('hidden');
   let lock = null, done = 0; try { lock = await navigator.wakeLock?.request('screen'); } catch { /* the screen may dim */ }
   try {
+    if (went) await deck.carryOn(false);
     for (const rec of list) {
       if (turnStop.signal.aborted) break;
       $('#turnNote').textContent = `Sending ${rec.name}, ${done + missed.length + 1} of ${list.length}`;
       const points = relay(unpack(rec.geometry), layOf(rec), { turn, mirror });
       let sent = false;
+      keep({ turnMid: rec.slot });                    // if this is cut off, it is still offered next time
       for (let go = 0; go < 2 && !sent; go++) {
         if (!deck.online && !await deck.until(() => deck.online && deck.ready, 180000)) throw new Error('The connection dropped. Connect again and press the button to carry on.');
         try { await deck.put(rec.slot, points, { step: p => { $('#turnBar').style.width = percent((done + missed.length + p.part) / list.length * 100); } }); sent = true; }
         catch (e) { deck.note('TURN', `${rec.name}: ${e.message}`); if (/drawing that one/.test(e.message)) break; await sleep(2000); }
       }
-      if (sent) { await patterns.put({ ...rec, geometry: pack(points), settings: { rotationDeg: turn, reverseWinding: mirror } }); done++; }
+      if (sent) {
+        const now = await patterns.one(rec.slot);       // the name or picture may have changed meanwhile
+        if (now) await patterns.put({ ...now, geometry: pack(points), settings: { rotationDeg: turn, reverseWinding: mirror } });
+        keep({ turnMid: 0 }); done++;
+      }
       else missed.push(rec.name);
       await sleep(400);
     }
     hint(missed.length ? `${done} turned. Not done: ${missed.slice(0, 3).join(', ')}${missed.length > 3 ? ` and ${missed.length - 3} more` : ''}. Press the button again for those.` : turnStop.signal.aborted ? `${done} turned. Press the button again to carry on.` : done === 1 ? 'That one is turned' : `All ${done} are turned`, missed.length > 0);
   } finally {
     turnStop = null; work.busy = false; lock?.release?.().catch(() => {});
+    if (went && deck.online) await deck.carryOn(true).catch(() => {});
     $('#btnTurnAll').disabled = false; $('#btnTurnAll').textContent = 'Turn the ones on the table'; $('#turnBar').parentElement.classList.add('hidden'); $('#turnBar').style.width = '0';
     await readShelf(); drawSlots(); freeButtons(); await sleep(1500); showTurn();
   }
@@ -3047,6 +3102,7 @@ function build() {
   clearTimeout(buildLater);
   if (work.source === 'generator') { work.rows = drawShape(shapePick.value, knobs()); work.sourceName = SHAPES[shapePick.value].name; }
   if (work.rows?.length) work.points = toPoints(work.rows, lay());
+  else if (work.laid) work.points = relay(work.laid.points, work.laid.was, lay());      // already the table's own points
   showTray(); showSize(); freeButtons();
 }
 function showSize() {
@@ -3064,7 +3120,7 @@ async function showTray() {
   says.textContent = 'Raking the sand\u2026';
   await sleep(30);
   if (mine !== trayNo) return;
-  try { g.clearRect(0, 0, canvas.width, canvas.height); g.drawImage(sandOf(work.points, work.lay || { rotationDeg: settings.rotationDeg, reverseWinding: settings.reverseWinding }), 0, 0, canvas.width, canvas.height); says.classList.add('hidden'); }
+  try { g.clearRect(0, 0, canvas.width, canvas.height); g.drawImage(sandOf(work.points, { rotationDeg: settings.rotationDeg, reverseWinding: settings.reverseWinding }), 0, 0, canvas.width, canvas.height); says.classList.add('hidden'); }
   catch { says.textContent = 'This one cannot be shown, but it can be sent'; }
 }
 function sandOf(points, settings, size = 420) {
@@ -3073,7 +3129,7 @@ function sandOf(points, settings, size = 420) {
   return sand.render();
 }
 
-function freeButtons() { for (const id of ['#btnUpload', '#btnUploadStart']) $(id).disabled = !deck.online || work.busy || !work.points?.length; }
+function freeButtons() { showPulse(); for (const id of ['#btnUpload', '#btnUploadStart']) $(id).disabled = !deck.online || work.busy || !work.points?.length; }
 // A free number, worked out again when the table tells what it holds, unless one was chosen by hand.
 let ownSpot = false;
 function nextSpot() { ownSpot = false; const n = freeNumber(deck.slots, shelf.map(q => q.slot)); if (n) $('#workSlot').value = n; return n; }
@@ -3104,6 +3160,7 @@ async function sendWork(thenPlay) {
   $('#sendBox').classList.remove('hidden');
   const STEPS = { start: 'Asking the table', pages: 'Sending', saving: 'The table is saving it', done: 'Done' };
   try {
+    const told = deck.seen.slotsAll;
     await sendPattern({ slot, name, points, img, source, sourceName, design, signal: stopper.signal, onProgress: p => {
       $('#sendBar').style.width = percent(p.part * 100);
       $('#sendSays').textContent = STEPS[p.at];
@@ -3112,7 +3169,7 @@ async function sendWork(thenPlay) {
     // The name typed above the button wins over the words of the message.
     if (kept) { await minePut({ ...kept, name }).catch(() => {}); renderMine(); }
     hint(`${name} is on the table`);
-    if (thenPlay) { await sleep(400); await playSlot(slot); }
+    if (thenPlay) { await deck.until(() => deck.seen.slotsAll > told, 1500); await playSlot(slot); }
     nextSpot();
   } catch (e) { oops(e); }
   finally { work.busy = false; stopper = null; freeButtons(); setTimeout(() => { if (!work.busy) $('#sendBox').classList.add('hidden'); }, 2000); }
@@ -3314,7 +3371,8 @@ async function share(quiet = false) {
     settings = readSettings(); hearts.clear(); (settings.hearts || []).forEach(h => hearts.add(h));
     keep({ lastShare: Date.now() });
     if (got.colours) { favs = got.colours; localStorage.setItem(FAV_KEY, JSON.stringify(favs)); }
-    await readShelf(); drawSlots(); renderMine(); showDiary(); renderLists();
+    slideTo('#layTurn', '#layTurnVal', degrees, settings.rotationDeg); flip($('#layMirror'), Boolean(settings.reverseWinding)); if (work.rows?.length || work.laid) build();
+    await readShelf(); drawSlots(); renderMine(); showDiary(); renderLists(); showTurn();
     if (!quiet || got.in) hint(got.in || got.out ? `${got.in} came in, ${got.out} went out` : 'Both are already the same');
   } catch (e) { if (!quiet) oops(e); else deck.note('SHARE', e.message); }
   finally { sharing = false; $('#btnShare').disabled = false; showShare(); }

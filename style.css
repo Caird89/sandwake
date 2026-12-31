@@ -479,3 +479,6 @@ details.adv[open]>summary::after{content:"\2212"}
 @media (min-width:720px){#v-settings{max-width:560px;margin-inline:auto}#v-settings>*{max-width:none!important;margin-inline:0!important}}
 .mornpick{display:flex;align-items:center;gap:14px;width:100%;margin:6px 0 16px;padding:10px 14px 10px 10px;border:1px solid var(--line2);border-radius:var(--r);background:var(--surface2);text-align:left}
 .mornpick img{width:64px;height:64px;border-radius:50%;object-fit:cover}.mornpick b{flex:1;font-weight:600}.mornpick span{color:var(--sand);font-size:13.5px}
+/* The colour the light fades to next: a thin ring just inside the picture's edge */
+.ring .arc #npNext{stroke:var(--next,transparent);stroke-width:1.1;stroke-dashoffset:0;opacity:0;transition:opacity 1.2s,stroke 1.2s}
+.ring .arc #npNext.on{opacity:.8}

@@ -195,14 +195,15 @@ export class Deck extends EventTarget {
   async speed(pct) { await this.ask(say.speed(pct), `speed ${pct}`, 1); }
   // True once it says it is drawing, false if it says otherwise, null if it says nothing.
   async draw(id) {
+    if (this.sending === id) throw new Error('That one is being sent right now. Try again when it is done.');
     if (this.now?.id && this.now.motion !== 1) { await this.playPause(); await rest(600); }      // paused half way, it lets the next request go by
-    for (let go = 0; go < 2; go++) {
+    const first = this.seen.state;
+    for (const wait of [3000, 6000, 20000]) {      // just after an upload it does not listen, so ask again soon
       const n = this.seen.state;
       await this.ask(say.draw(id), `draw ${id}`);
-      if (await this.until(() => (this.seen.state > n && this.now.id === id) || !this.online, 20000)) return this.online;
-      if (this.seen.state === n) return null;
+      if (await this.until(() => (this.seen.state > n && this.now.id === id) || !this.online, wait)) return this.online;
     }
-    return false;
+    return this.seen.state === first ? null : false;
   }
   async drive({ random, carryOn }) {
     if (random !== undefined && this.now?.random !== random) { await this.ask(say.random(random), `random ${random}`); await rest(250); }
@@ -332,7 +333,7 @@ export class Deck extends EventTarget {
   async erase(id) {
     // Asking for one that is not there leaves a fault until the plug is pulled, so: only what it lists, and once.
     if (!this.slots.includes(id)) throw new Error('That pattern is not on the table any more');
-    if (this.now?.motion === 1 && this.now.id === id) throw new Error('That one is drawing right now. Stop it or let it finish first.');
+    if (this.now?.id === id) throw new Error('That one is drawing right now. Stop it or let it finish first.');
     const from = this.newsNo || 0;
     this.slots = this.slots.filter(s => s !== id);
     await this.ask(say.erase(id), `erase ${id}`, 1);
@@ -348,7 +349,8 @@ export class Deck extends EventTarget {
     try { const best = localStorage.getItem(PAGE_WAY); names.sort((a, b) => (b === best) - (a === best)); } catch {}
     for (let i = 0; ; i++) {
       try {
-        const done = await this.store(id, points, { ...rules, how: Deck.PAGE_WAYS[names[i]] });
+        this.sending = id;
+        const done = await this.store(id, points, { ...rules, how: Deck.PAGE_WAYS[names[i]] }).finally(() => { this.sending = null; });
         try { localStorage.setItem(PAGE_WAY, names[i]); } catch {}
         return done;
       } catch (e) {
@@ -365,7 +367,7 @@ export class Deck extends EventTarget {
   // Open, send every page, close, then send whatever it says got lost. Only "stored" counts as stored.
   async store(id, points, { step = () => {}, stop = null, gap = 100, how = {} } = {}) {
     if (!points?.length) throw new Error('There is nothing to draw yet.');
-    if (this.now?.motion === 1 && this.now.id === id) throw new Error('The table is drawing that one right now. Play something else first.');
+    if (this.now?.id === id) throw new Error('The table is drawing that one right now. Play something else first.');
     await this.until(() => this.ready || !this.online, 60000);
     const all = pages(points), begun = Date.now(), check = () => {
       if (stop?.aborted) throw new Error('Upload cancelled');

@@ -40,7 +40,7 @@ export function writeSettings(all) { try { localStorage.setItem(SETTINGS, JSON.s
 
 // ---- backup. Everything in one file. Files from the earlier app hold the same things.
 const KINDS = ['sandwake-backup', 'drift-studio-library'];
-const PASSING = ['eve', 'drawing', 'run', 'calm', 'morn', 'gone', 'sharedAt', 'lastShare', 'lastSpeed', 'lastBrightness'];   // how things stand right now, not something to bring back
+const PASSING = ['eve', 'drawing', 'run', 'calm', 'morn', 'gone', 'sharedAt', 'lastShare', 'lastSpeed', 'lastBrightness', 'liveOn', 'turnMid', 'lastTurn', 'inkAfter'];   // how things stand right now, not something to bring back
 const aPicture = v => typeof v === 'string' && /^(data:image\/(jpeg|webp|png);base64,|\.\/gallery\/)/.test(v);
 export async function bundle() {
   const settings = readSettings();
@@ -97,8 +97,13 @@ export async function matchUp(file, { favs, isPicture, isDay }) {
   next.settings = newer ? far.settings : kept; next.sharedAt = Math.max(mine, theirs);
   next.colours = newer && far.colours ? far.colours : favs;
   if (newer) for (const k of SHARED) if (far.settings[k] !== undefined) settings[k] = far.settings[k];
+  // How the table is turned goes by its own time: a heart tapped on one must not undo the turn set on the other.
+  const lay = o => ({ rotationDeg: o.rotationDeg, reverseWinding: o.reverseWinding, layAt: o.layAt });
+  if ((far.lay?.layAt || 0) > (settings.layAt || 0) && Number.isFinite(far.lay.rotationDeg)) Object.assign(settings, lay(far.lay), { reverseWinding: Boolean(far.lay.reverseWinding) });
+  const layNew = (settings.layAt || 0) > (far.lay?.layAt || 0);
+  if (settings.layAt) next.lay = lay(settings);
   settings.gone = dead; settings.sharedAt = next.sharedAt;
   writeSettings(settings);
-  if (first || count.out || mine > theirs || count.in && Object.keys(dead).length !== Object.keys(far.gone || {}).length) { const w = await file.createWritable(); await w.write(JSON.stringify(next)); await w.close(); }
+  if (first || layNew || count.out || mine > theirs || count.in && Object.keys(dead).length !== Object.keys(far.gone || {}).length) { const w = await file.createWritable(); await w.write(JSON.stringify(next)); await w.close(); }
   return { ...count, colours: newer && far.colours?.every(c => c === null || /^#[0-9a-f]{6}$/i.test(c)) ? far.colours : null };
 }
