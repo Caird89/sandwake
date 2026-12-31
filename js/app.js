@@ -12,7 +12,7 @@ import { SHAPES, drawShape, fromSVG, fromPhoto } from './shapes.js';
 import { MSG } from './letters.js';
 
 const MIN_PER = .142;                       // see drawMins
-const BUILD = '20261231-solid1';
+const BUILD = '20261231-glow1';
 const $ = q => document.querySelector(q), $$ = q => [...document.querySelectorAll(q)];
 const sleep = ms => new Promise(ok => setTimeout(ok, ms));
 const count = n => n.toLocaleString();
@@ -367,16 +367,16 @@ deck.addEventListener('now', ({ detail: now }) => {
 
 // The app takes on the colour of the lamp, kept dark enough to read on.
 const showLevel = v => $('#npRing').style.setProperty('--lvl', v / 100);      // the ring of light follows the lamp, beats included
-// While the colours fade, a thin inner ring shows the one coming up. The table goes through its own
+// While the colours fade, the glow nearest the table shows the one coming up. The table goes through its own
 // list; if it is seen taking another order, that is remembered.
 let inkWas = null;
 function showNextInk(s) {
-  const ring = $('#npNext'), list = [...new Map((deck.inks || []).filter(c => c.token !== 'Temp').map(c => [c.token, c.color])).entries()];
+  const ring = $('#npRing'), list = [...new Map((deck.inks || []).filter(c => c.token !== 'Temp').map(c => [c.token, c.color])).entries()];
   if (s?.ink && inkWas && s.ink !== inkWas && s.fade) { const after = settings.inkAfter || {}; if (after[inkWas] !== s.ink) keep({ inkAfter: { ...after, [inkWas]: s.ink } }); }
   inkWas = s?.fade ? s.ink : null;
   const i = list.findIndex(([t]) => t === s?.ink), seen = settings.inkAfter?.[s?.ink], next = list.find(([t]) => t === seen) || list[(i + 1) % list.length];
   const on = Boolean(deck.online && s?.fade && s.lamp && i >= 0 && list.length > 1 && !settings.pulse);
-  ring.classList.toggle('on', on);
+  ring.classList.toggle('soon', on);
   if (on) ring.style.setProperty('--next', next[1]);
 }
 function setGlow(s) {

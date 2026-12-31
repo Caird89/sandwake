@@ -479,6 +479,8 @@ details.adv[open]>summary::after{content:"\2212"}
 @media (min-width:720px){#v-settings{max-width:560px;margin-inline:auto}#v-settings>*{max-width:none!important;margin-inline:0!important}}
 .mornpick{display:flex;align-items:center;gap:14px;width:100%;margin:6px 0 16px;padding:10px 14px 10px 10px;border:1px solid var(--line2);border-radius:var(--r);background:var(--surface2);text-align:left}
 .mornpick img{width:64px;height:64px;border-radius:50%;object-fit:cover}.mornpick b{flex:1;font-weight:600}.mornpick span{color:var(--sand);font-size:13.5px}
-/* The colour the light fades to next: a thin ring just inside the picture's edge */
-.ring .arc #npNext{stroke:var(--next,transparent);stroke-width:1.1;stroke-dashoffset:0;opacity:0;transition:opacity 1.2s,stroke 1.2s}
-.ring .arc #npNext.on{opacity:.8}
+/* The colour the light fades to next: the part of the glow nearest the table, melting into the colour now */
+@property --next{syntax:'<color>';inherits:true;initial-value:transparent}
+.stage .ring::after{content:"";position:absolute;inset:-19%;z-index:-1;border-radius:50%;pointer-events:none;
+  background:radial-gradient(closest-side,var(--next) 75%,rgb(from var(--next) r g b / .5) 79%,transparent 85%);opacity:0;transition:opacity 1.2s,--next 1.2s}
+.stage .ring.soon::after{opacity:calc(.1 + .8*var(--lvl,.4))}
