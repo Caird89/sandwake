@@ -12,7 +12,7 @@ import { SHAPES, drawShape, fromSVG, fromPhoto } from './shapes.js';
 import { MSG, effort } from './letters.js';
 
 const MIN_PER = .142;                       // see drawMins
-const BUILD = '20261231-check1';
+const BUILD = '20261231-ready1';
 const $ = q => document.querySelector(q), $$ = q => [...document.querySelectorAll(q)];
 const sleep = ms => new Promise(ok => setTimeout(ok, ms));
 const count = n => n.toLocaleString();
@@ -3324,10 +3324,11 @@ function showMorn() {
   if (document.activeElement !== $('#mornAt')) $('#mornAt').value = m.at;
   flip($('#swMornDaily'), m.daily); flip($('#swMornLight'), m.light);
   const from = m.slot && m.next ? mornStart(m) : 0;
-  $('#mornNote').textContent = !m.slot ? 'Pick what you want to wake up to.'
+  const says = !m.slot ? 'Pick the picture that should be ready.'
     : !m.on ? ''
     : m.drawing ? `Drawing now, ready by ${clock(m.next)}.`
-    : `${from < Date.now() ? 'Starts as soon as the table is free' : `Starts about ${clock(from)}`}, ready by ${clock(m.next)}. Leave the phone charging near the table with Sandwake open or behind other apps. It clears whatever is in the sand.`;
+    : `${from < Date.now() ? 'Starts as soon as the table is free' : `Starts about ${clock(from)}`}, ready by ${clock(m.next)}. Leave this phone or computer on and near the table, with Sandwake open. It clears whatever is in the sand.`;
+  $('#mornNote').textContent = says.replace(/\.\. ?/g, '. ').trim();      // a clock that says a.m. brings its own full stop
   $('#mornMissed').textContent = m.missed || '';
 }
 async function mornDraw(m) {
@@ -3375,7 +3376,7 @@ function mornArm(change = {}) {
   if (m.on) { keepAwake(true); mornLoop(); }
 }
 function mornPick() {
-  panel('What do you want to wake up to?', box => {
+  panel('Which picture should be ready?', box => {
     const all = (deck.slots.length ? deck.slots : shelf.map(q => q.slot)).slice().sort((a, b) => b - a);
     if (!all.length) { remark(box, 'Connect to the table first, so I can see what is on it.'); return; }
     const grid = make('div', { className: 'grid' });
