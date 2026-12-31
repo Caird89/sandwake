@@ -12,7 +12,7 @@ export class Deck extends EventTarget {
   online = false; ready = false;              // linked; and has told everything it knows
   now = null; light = null;                   // what it is doing; how its lamp is set to behave
   slots = []; lists = []; inks = null; hours = null;
-  seen = { state: 0, slots: 0, hours: 0, lists: 0, inks: 0 };   // counts, to tell fresh news from old
+  seen = { state: 0, slots: 0, slotsAll: 0, hours: 0, lists: 0, inks: 0 };   // counts, to tell fresh news from old
   log = []; heard = 0; told = 0; ports = [];
   chosenOff = false;                          // disconnected by hand, so do not come back by itself
   inkWay = null; keptInks = null;
@@ -151,6 +151,7 @@ export class Deck extends EventTarget {
       case 'state': this.now = m.now; this.seen.state++; this.tell('now', m.now); break;
       case 'patterns start': this.slots = []; break;
       case 'patterns': this.slots = [...new Set([...this.slots, ...m.ids])].sort((a, b) => a - b); this.seen.slots++; this.tell('slots'); break;
+      case 'patterns end': this.seen.slotsAll++; this.tell('slots'); break;
       case 'lists start': this.lists = []; this.seen.lists++; this.tell('lists'); break;
       case 'lists': for (const l of m.lists) { const i = this.lists.findIndex(x => x.name === l.name); if (i < 0) this.lists.push(l); else this.lists[i] = l; } this.seen.lists++; this.tell('lists'); break;
       case 'colours start': this.inks = []; break;
@@ -182,9 +183,9 @@ export class Deck extends EventTarget {
   }
   async readSlots({ again = false } = {}) {
     if (this.slots.length && !again) return;
-    const n = this.seen.slots;
+    const n = this.seen.slotsAll;                // the list comes in parts: wait for the last
     await this.tellAll('read the patterns');
-    await this.until(() => this.seen.slots > n, 5000);
+    return Boolean(await this.until(() => this.seen.slotsAll > n, 6000));
   }
   async readLists() { const n = this.seen.lists; await this.tellAll('read the playlists'); await this.until(() => this.seen.lists > n + 1, 5000); }
 
@@ -335,7 +336,9 @@ export class Deck extends EventTarget {
     const from = this.newsNo || 0;
     this.slots = this.slots.filter(s => s !== id);
     await this.ask(say.erase(id), `erase ${id}`, 1);
-    return Boolean(await this.#newsSince(from, 4000, n => n.news === 'erased' && n.id === id));
+    if ((await this.#newsSince(from, 2500, n => n.news === 'erased' && n.id === id))?.news === 'erased') return true;
+    // It does not always say so. Its own list settles it: gone, still there, or no answer.
+    return await this.readSlots({ again: true }) ? !this.slots.includes(id) : null;
   }
   // How a page gets across best depends on the phone. Try each way, and start with the
   // one that worked last time.

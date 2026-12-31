@@ -135,6 +135,7 @@ export function read(bytes) {
     case 0x3103: { const page = f.one(); return got({ is: 'colours', page, colours: f.many(() => { const token = f.word(), { r, g, b } = f.rgb(); return { token, color: hexOf([r, g, b]) }; }) }); }
     case 0x3104: return got({ is: 'light', light: { fade: f.yes(), seconds: f.two(), breathe: f.yes(), level: Math.min(100, f.one()) } });
     case 0x3301: return got({ is: 'patterns start' });
+    case 0x3302: return got({ is: 'patterns end' });
     case 0x3303: f.one(); return got({ is: 'patterns', ids: f.many(() => f.two()) });
     case 0x3401: return got({ is: 'store', news: 'missing', pages: f.many(() => f.two()) });
     case 0x3402: case 0x3403: case 0x3404: case 0x3405: case 0x3406: return got({ is: 'store', news: STORE_NEWS[verb], id: f.two() });

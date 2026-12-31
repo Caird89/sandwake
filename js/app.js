@@ -11,7 +11,7 @@ import { patterns, use, freeNumber, OWN_FROM, OWN_TO, readSettings, writeSetting
 import { SHAPES, drawShape, fromSVG, fromPhoto } from './shapes.js';
 import { MSG } from './letters.js';
 
-const BUILD = '20261230-up1';
+const BUILD = '20261230-sand1';
 const $ = q => document.querySelector(q), $$ = q => [...document.querySelectorAll(q)];
 const sleep = ms => new Promise(ok => setTimeout(ok, ms));
 const count = n => n.toLocaleString();
@@ -1275,13 +1275,15 @@ function renameSlot(slot) {
 async function eraseSlot(slot) {
   if (slot < OWN_FROM && !await sure('Delete a built-in pattern?', 'This one came with the table. This app cannot put it back.', 'Delete it')) return;
   try {
-    const heard = await deck.erase(slot);
+    const done = await deck.erase(slot);
+    if (done === false) throw new Error(`${nameOf(slot)} is still on the table. Try again in a moment.`);
+    const name = nameOf(slot);
     // The table raises a fault when a playlist reaches a pattern that is gone.
-    for (const { name, ids } of [...deck.lists]) { const left = ids.filter(i => i !== slot); if (left.length && left.length < ids.length) await deck.saveList(name, left); }
+    for (const { name: list, ids } of [...deck.lists]) { const left = ids.filter(i => i !== slot); if (left.length && left.length < ids.length) await deck.saveList(list, left); }
     if (slot >= OWN_FROM) { await patterns.drop(slot); gone(settings, `p:${slot}`); keep({}); await readShelf(); }
     if (settings.lastSlot === slot) keep({ lastSlot: 0 });
     renderMine();
-    hint(heard ? 'Deleted from the table' : 'Asked the table to delete it');
+    hint(done ? `${name} is deleted` : 'Asked the table to delete it, but it did not answer. Tap Refresh to check.');
   } catch (e) { oops(e); }
   drawSlots();
 }

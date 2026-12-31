@@ -340,9 +340,10 @@ export const MSG = (() => {
   }
 
   // What the ball leaves behind: it trails the magnet, ploughs a wide groove
-  // and piles the sand either side.
+  // and piles the sand either side. Groove and trail were fitted to photos of two
+  // drawings on a real table (the ball itself is .036).
   function liveSand(W) {
-    const S = W / 2 - 6, br = .055 * S, lag = .035 * S, h = new Float32Array(W * W).fill(1), rc = Math.ceil(br * 1.8);
+    const S = W / 2 - 6, br = .042 * S, lag = .043 * S, h = new Float32Array(W * W).fill(1), rc = Math.ceil(br * 1.8);
     let bx = null, by = 0, mx = 0, my = 0;
     const press = (x, y) => {
       const X0 = Math.max(0, Math.floor(x - rc)), X1 = Math.min(W - 1, Math.ceil(x + rc)), Y0 = Math.max(0, Math.floor(y - rc)), Y1 = Math.min(W - 1, Math.ceil(y + rc));
@@ -377,7 +378,7 @@ export const MSG = (() => {
       // A faint hint of what is still to come.
       if (ghost?.complete && ghost.naturalWidth) { g.globalAlpha = .20 * left; g.drawImage(ghost, 0, 0, Z, Z); g.globalAlpha = 1; }
       if (bx !== null) {
-        const q = Z / W, X = bx * q, Y = by * q, R = br * q * .62, l = g.createRadialGradient(X - R * .35, Y - R * .4, R * .1, X, Y, R);
+        const q = Z / W, X = bx * q, Y = by * q, R = .036 * S * q, l = g.createRadialGradient(X - R * .35, Y - R * .4, R * .1, X, Y, R);
         l.addColorStop(0, '#ffffff'); l.addColorStop(.45, '#b9c4c6'); l.addColorStop(1, '#46545a');
         g.shadowColor = 'rgba(0,0,0,.5)'; g.shadowBlur = R; g.fillStyle = l; g.beginPath(); g.arc(X, Y, R, 0, 7); g.fill();
       }
