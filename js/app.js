@@ -9,10 +9,10 @@ import { LiveDraw, SLOTS } from './live.js';
 import { Deck } from './deck.js';
 import { patterns, use, freeNumber, OWN_FROM, OWN_TO, readSettings, writeSettings, bundle, unbundle, gone, linkedFile, linkFile, matchUp, SHARED } from './keep.js';
 import { SHAPES, drawShape, fromSVG, fromPhoto } from './shapes.js';
-import { MSG } from './letters.js';
+import { MSG, effort } from './letters.js';
 
 const MIN_PER = .142;                       // see drawMins
-const BUILD = '20261231-feet1';
+const BUILD = '20261231-time2';
 const $ = q => document.querySelector(q), $$ = q => [...document.querySelectorAll(q)];
 const sleep = ms => new Promise(ok => setTimeout(ok, ms));
 const count = n => n.toLocaleString();
@@ -1260,13 +1260,11 @@ function showHero() {
 
 // Time left, worked out from how fast the table's own progress is moving.
 let pace = null;
-// Full speed is an eighth of the table's radius a second, a little less round corners. Measured on a real
-// table over a whole drawing, and it fits the finish times of longer ones. Path length in radii times MIN_PER.
+// Minutes at full speed: how far it is for the motors, times MIN_PER.
 function drawMins(rec) {
   const g = rec?.geometry; if (!g?.length) return 45;
-  let sum = 0, px = null, py = 0;
-  for (let i = 0; i < g.length; i += 2) { const a = g[i] * Math.PI / 180000, r = g[i + 1] / 100000, x = r * Math.cos(a), y = r * Math.sin(a); if (px !== null) sum += Math.hypot(x - px, y - py); px = x; py = y; }
-  return sum * MIN_PER;
+  const p = []; for (let i = 0; i < g.length; i += 2) { const a = g[i] * Math.PI / 180000, r = g[i + 1] / 100000; p.push([r * Math.cos(a), r * Math.sin(a)]); }
+  return effort(p) * MIN_PER;
 }
 function timeLeft(s) {
   const p = s.done ?? 0, now = Date.now(), speed = s.speed;
@@ -3276,15 +3274,12 @@ $('#importInput').addEventListener('change', async e => {
 // after that the table teaches the app, picture by picture.
 const lengthOf = rec => {
   if (!rec?.geometry) return 0;
-  const { xy } = pathOf(rec);
-  let sum = 0;
-  for (let i = 2; i < xy.length; i += 2) sum += Math.hypot(xy[i] - xy[i - 2], xy[i + 1] - xy[i - 1]);
-  return sum;
+  return drawMins(rec) / MIN_PER;
 };
 const motorAt = pct => (30 + .45 * pct) / 75;          // 1 at full speed
 function minutesFor(slot, pct) {
   const own = settings.took?.[slot], length = own ? 0 : lengthOf(known(slot));
-  return (own || (length ? length * (settings.pace || .27) : 90)) / motorAt(pct);
+  return (own || (length ? length * (settings.beat || MIN_PER) : 90)) / motorAt(pct);
 }
 let timing = null;
 function watchTime(s) {
@@ -3299,7 +3294,7 @@ function watchTime(s) {
     if (t.p < 9500) return;
     const full = (now - t.from) / 60000 * motorAt(t.speed), length = lengthOf(known(t.id));
     if (full < 1) return;
-    keep({ took: { ...settings.took, [t.id]: Math.round(full * 10) / 10 }, ...(length > 20 ? { pace: ((settings.pace || full / length) + full / length) / 2 } : {}) });
+    keep({ took: { ...settings.took, [t.id]: Math.round(full * 10) / 10 }, ...(length > 20 ? { beat: ((settings.beat || full / length) + full / length) / 2 } : {}) });
   }
 }
 deck.addEventListener('now', e => watchTime(e.detail));

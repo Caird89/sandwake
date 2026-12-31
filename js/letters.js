@@ -10,6 +10,13 @@ const BANK = 1.1;
 // How far under a letter its row lies: any closer and the bank of that row buries the flat foot of an L, E or 2.
 const UNDER = .06, FLAT = .125;          // flat feet need the full gap: at .07 the rows still buried a real 2
 
+// How far a drawing is for the motors, in table radii. In and out is slower for them than round, so that
+// part counts extra: fitted to the measured times of ten drawings, all within 6% on a real table.
+export function effort(p) {
+  let sum = 0;
+  for (let i = 1; i < p.length; i++) sum += .9155 * Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]) + .352 * Math.abs(Math.hypot(...p[i]) - Math.hypot(...p[i - 1]));
+  return sum;
+}
 export const MSG = (() => {
   const G = 600, TAU = Math.PI * 2;
   let font = null;
@@ -365,7 +372,7 @@ export const MSG = (() => {
     p = lead(dens(p, .006).p, TRAIL);
     const T = dens(p, .1).T;
     p = dens(p, Math.max(.0145, T / 23350)).p;
-    return { p, T, size };
+    return { p, T: effort(p), size };
   }
 
   // What the ball leaves behind: it trails the magnet, ploughs a wide groove
