@@ -1,4 +1,4 @@
-// Live drawing: the table follows a finger a few seconds behind.
+// Live drawing: the table follows a finger, some seconds behind.
 // The table draws one picture at a time and cannot lift its ball, so a live drawing is one
 // long line sent in short pieces. While one piece is drawn the next is uploaded to the other
 // of two spare slots, and played the moment the first ends. Lifting the finger draws a

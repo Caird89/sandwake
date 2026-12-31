@@ -11,7 +11,7 @@ import { patterns, use, freeNumber, OWN_FROM, OWN_TO, readSettings, writeSetting
 import { SHAPES, drawShape, fromSVG, fromPhoto } from './shapes.js';
 import { MSG } from './letters.js';
 
-const BUILD = '20261230-turn1';
+const BUILD = '20261230-live2';
 const $ = q => document.querySelector(q), $$ = q => [...document.querySelectorAll(q)];
 const sleep = ms => new Promise(ok => setTimeout(ok, ms));
 const count = n => n.toLocaleString();
@@ -2529,7 +2529,7 @@ $('#btnLive').addEventListener('click', async () => {
   try {
     await liveRun.start();
     btn.textContent = 'Stop live drawing';
-    note.textContent = 'Live. Draw on the pad above; the table follows a few seconds behind.';
+    note.textContent = 'Live. Draw on the pad above. The table starts after about 6 seconds.';
   } catch (e) { hint(e.message, true); liveRun = null; }
 });
 $('#btnDrawUndo').addEventListener('click', () => { lines.pop(); drawChanged(); });
