@@ -25,9 +25,39 @@ export function inkOf(picture, swap = false) {
   let w0 = 0, s0 = 0, best = 0, cut = 60;
   for (let v = 0; v < 255; v++) { w0 += hist[v]; s0 += hist[v] * v; if (!w0 || w0 === all) continue; const q = w0 * (all - w0) * (s0 / w0 - (sum - s0) / (all - w0)) ** 2; if (q > best) { best = q; cut = v; } }
   cut = Math.max(28, cut);
+  // Pale tints of a logo count too, unless that takes in far more of the picture, as paper or a photo would.
+  const over = v => { let n = 0; for (let i = v + 1; i < 256; i++) n += hist[i]; return n; };
+  for (const v of [40, 60, 80]) if (v < cut && over(v) < over(cut) * 1.45) { cut = v; break; }
   const ink = new Uint8Array(W * H);
   for (let y = 3; y < H - 3; y++) for (let x = 3; x < W - 3; x++) { const i = y * W + x, on = d[i] > cut; ink[i] = (swap ? !on && x > 4 && y > 4 && x < W - 5 && y < H - 5 : on) ? 1 : 0; }
-  return { ink, W, H };
+  return { ink: hairs(ink, W, H), W, H, px };
+}
+
+// Fine gaps that run a long way are highlights inside a shape, far too thin for sand: they are filled in.
+function hairs(ink, W, H) {
+  const wide = depth(ink.map(v => v ? 0 : 1), W, H).map(v => v <= 2 ? 1 : 0), shut = depth(wide, W, H), gap = new Uint8Array(W * H);
+  for (let i = 0; i < gap.length; i++) gap[i] = !ink[i] && shut[i] > 2 ? 1 : 0;
+  for (const c of parts({ ink: gap, W, H })) if (c.length > N * .25) for (const i of c) ink[i] = 1;
+  return ink;
+}
+
+// What is drawn on a solid shape: gaps in it that are strokes themselves, and marks of another colour.
+function within(cells, m, { W, H, px }, taken) {
+  const out = [], fill = [], x = [W, 0], y = [H, 0]; for (const i of cells) { const a = i % W, b = i / W | 0; x[0] = Math.min(x[0], a); x[1] = Math.max(x[1], a); y[0] = Math.min(y[0], b); y[1] = Math.max(y[1], b); }
+  const open = new Uint8Array(W * H); for (let b = y[0]; b <= y[1]; b++) for (let a = x[0]; a <= x[1]; a++) open[b * W + a] = m[b * W + a] ? 0 : 1;
+  for (const c of parts({ ink: open, W, H })) {
+    if (c.some(i => i % W <= x[0] || i % W >= x[1] || i <= y[0] * W + W || i >= y[1] * W)) continue;      // reaches the outside
+    if (c.some(i => taken[i])) continue;                                                                   // a frame round something else
+    fill.push(c);
+  }
+  // Marks: far from the colour that the shape has along its rim, and not touching the outside.
+  const d = depth(m, W, H), rim = [[], [], []]; for (const i of cells) if (d[i] > 3 && d[i] < 7) for (let j = 0; j < 3; j++) rim[j].push(px[i * 4 + j]);
+  if (rim[0].length < 20) return { fill, marks: out };
+  const own = rim.map(v => v.sort((a, b) => a - b)[v.length >> 1]), odd = new Uint8Array(W * H);
+  for (const i of cells) if (Math.hypot(px[i * 4] - own[0], px[i * 4 + 1] - own[1], px[i * 4 + 2] - own[2]) > 120) odd[i] = 1;
+  const shy = depth(odd, W, H);
+  for (const c of parts({ ink: odd, W, H })) if (c.length > 12 && c.every(i => d[i] > 1.5) && Math.max(...c.slice(0, 60000).map(i => shy[i])) > 2) out.push(c);
+  return { fill, marks: out };
 }
 
 function parts({ ink, W, H }) {
@@ -151,19 +181,45 @@ export function trace(picture, { look = 'auto', detail = .5, swap = false } = {}
   let box = spot(groups), stay = groups;
   for (let i = 0; i < 3; i++) { const next = groups.filter(c => across(c) * box.k >= small); if (!next.length || next.length === stay.length) break; stay = next; box = spot(stay); }
   const u = box.k; let left = groups.length - stay.length;           // u: cells to table units
-  for (const cells of stay) {
+  const taken = new Uint8Array(W * H); for (const c of groups) for (const i of c) taken[i] = 1;
+  const queue = stay.map(cells => ({ cells }));
+  for (const { cells, inner } of queue) {
     const m = new Uint8Array(W * H); for (const i of cells) m[i] = 1;
     const d = depth(m, W, H); let deep = 0, wide = 0;
     for (const i of cells) deep = Math.max(deep, d[i]);
     const bones = follow(thin(m.slice(), W, H), W), mids = bones.flatMap(b => b.p.map(([x, y]) => d[y * W + x])).sort((a, b) => a - b);
     wide = 2 * (mids[mids.length >> 1] || deep) * u;
     const edge = look === 'edge' || look === 'auto' && (wide > .21 || 2 * deep * u > .34 && 2 * deep * u > wide * 2.2);
-    if (edge) { for (const p of rims(d, W, H, Math.min(deep * .6, .045 / u))) out.push(simpler(smooth(p, 3), .5)); continue; }
+    if (edge) {
+      const { fill, marks } = inner ? { fill: [], marks: [] } : within(cells, m, ink, taken);
+      for (const c of fill) {
+        const g = new Uint8Array(W * H); for (const i of c) g[i] = 1;
+        const e = depth(g, W, H); let thick = 0; for (const i of c) thick = Math.max(thick, e[i]);
+        if (across(c) * u < small) left++; else if (look === 'edge' || across(c) < 4 * thick) continue; else queue.push({ cells: c, inner: true });
+        for (const i of c) m[i] = 1;
+      }
+      for (const c of marks) if (across(c) * u < small) left++; else queue.push({ cells: c, inner: true });
+      const d = depth(m, W, H);
+      for (const p of rims(d, W, H, Math.min(deep * .6, .045 / u))) out.push(simpler(smooth(p, 3), .5));
+      continue;
+    }
     // Hairs that thinning leaves at corners go: a branch shorter than the stroke is thick there.
     const ends = new Map(); for (const b of bones) for (const e of [b.a, b.b]) ends.set(e, (ends.get(e) || 0) + 1);
     let keep = bones.filter(b => { const free = [b.a, b.b].filter(e => ends.get(e) === 1).length; if (free !== 1 || b.a === b.b) return true;
       const hub = ends.get(b.a) === 1 ? b.p.at(-1) : b.p[0]; return b.p.length > Math.max(5, 1.35 * d[hub[1] * W + hub[0]]); });
     if (!keep.length) keep = bones;
+    // Where a line joins another, thinning dents the one that runs through. It is drawn straight across again.
+    const hubs = new Map(); for (const b of keep) if (b.a !== b.b) { hubs.set(b.a, [...(hubs.get(b.a) || []), b]); hubs.set(b.b, [...(hubs.get(b.b) || []), b]); }
+    for (const [e, l] of hubs) {
+      if (l.length < 3) continue;
+      const hub = l[0].a === e ? l[0].p[0] : l[0].p.at(-1), R = 1.5 * (d[Math.round(hub[1]) * W + Math.round(hub[0])] || 1);
+      const arms = l.map(b => { const p = b.a === e ? b.p : [...b.p].reverse(); let k = p.findIndex(q => dist(q, hub) > R); if (k < 0) k = p.length - 1; const f = p[Math.min(p.length - 1, k + Math.ceil(R))]; return { b, p, k, q: p[k], v: Math.atan2(f[1] - p[k][1], f[0] - p[k][0]) }; });
+      let best = -.6, pair = null;
+      for (const a of arms) for (const c of arms) if (a !== c) { const v = Math.cos(a.v - c.v); if (v < best) { best = v; pair = [a.q, c.q]; } }
+      if (!pair) continue;
+      const [a, c] = pair, n = dist(a, c) ** 2 || 1, t = Math.max(0, Math.min(1, ((hub[0] - a[0]) * (c[0] - a[0]) + (hub[1] - a[1]) * (c[1] - a[1])) / n)), mid = [a[0] + (c[0] - a[0]) * t, a[1] + (c[1] - a[1]) * t];
+      for (const { b, p, k, q } of arms) { const n = Math.max(1, Math.round(dist(mid, q))), run = Array.from({ length: n }, (_, i) => [mid[0] + (q[0] - mid[0]) * i / n, mid[1] + (q[1] - mid[1]) * i / n]), whole = [...run, ...p.slice(k)]; b.p = b.a === e ? whole : whole.reverse(); }
+    }
     // Two lines left meeting at a point are one line again.
     for (let again = true; again;) {
       again = false; const by = new Map(); keep.forEach(b => { for (const e of [b.a, b.b]) by.set(e, [...(by.get(e) || []), b]); });
@@ -173,7 +229,17 @@ export function trace(picture, { look = 'auto', detail = .5, swap = false } = {}
     const tied = new Map(); for (const b of keep) for (const e of [b.a, b.b]) tied.set(e, (tied.get(e) || 0) + 1);
     for (const b of keep) {
       let p = smooth(b.p, 3); if (long(p) * u < .05 && keep.length > 1) continue;
-      const pull = (q, free) => { if (!free || q.length < 6) return q; const n = Math.min(q.length - 1, 10), a = q[q.length - 1 - n], z = q.at(-1), l = dist(a, z) || 1, room = Math.max(0, d[Math.round(z[1]) * W + Math.round(z[0])] - .042 / u); return [...q, [z[0] + (z[0] - a[0]) / l * room, z[1] + (z[1] - a[1]) / l * room]]; };
+      const pull = (q, free) => {          // thinning veers into a corner at the very end, so the line is led on from before that
+        if (!free || q.length < 6) return q;
+        const z = q.at(-1), D = d[Math.round(z[1]) * W + Math.round(z[0])] || 1; let h = 0, e = q.length - 1;
+        const wide = Math.max(D, d[Math.round(q[q.length >> 1][1]) * W + Math.round(q[q.length >> 1][0])] || 1);
+        const old = () => { const a = q[Math.max(0, q.length - 11)], l = dist(a, z) || 1, room = Math.max(0, D - .042 / u); return [...q, [z[0] + (z[0] - a[0]) / l * room, z[1] + (z[1] - a[1]) / l * room]]; };
+        if (long(q) < 5 * wide && dist(q[0], z) < long(q) * .985) return old();      // short and curved
+        while (e > 0 && h < Math.min(wide * 1.1, long(q) * .3)) { h += dist(q[e], q[e - 1]); e--; }
+        const a = q[Math.max(0, e - Math.max(4, Math.round(wide * 1.3)))], b = q[e], l = dist(a, b) || 1, v = [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
+        let n = 0; while (n < 6 * wide) { const x = Math.round(b[0] + v[0] * (n + 1)), y = Math.round(b[1] + v[1] * (n + 1)); if (!m[y * W + x]) break; n++; }
+        n = Math.max(0, n - .042 / u); return n > h * .4 ? [...q.slice(0, e + 1), [b[0] + v[0] * n, b[1] + v[1] * n]] : old();
+      };
       if (b.a !== b.b) { p = pull(p, tied.get(b.b) === 1); p = pull(p.reverse(), tied.get(b.a) === 1).reverse(); }
       out.push(simpler(p, .5));
     }

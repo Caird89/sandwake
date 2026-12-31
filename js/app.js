@@ -13,7 +13,7 @@ import { MSG, effort } from './letters.js';
 import { trace, filling } from './trace.js';
 
 const MIN_PER = .142;                       // see drawMins
-const BUILD = '20261231-logo1';
+const BUILD = '20261231-logo2';
 const $ = q => document.querySelector(q), $$ = q => [...document.querySelectorAll(q)];
 const sleep = ms => new Promise(ok => setTimeout(ok, ms));
 const count = n => n.toLocaleString();
