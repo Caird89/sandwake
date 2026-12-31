@@ -251,7 +251,7 @@ main{overflow-x:clip}
 .stage{margin:0}
 .stage .ring{width:min(calc(100vw - 76px),46vh,360px);height:min(calc(100vw - 76px),46vh,360px);margin:26px auto 18px;isolation:isolate}
 .stage .ring::before{content:"";position:absolute;inset:-19%;z-index:-1;border-radius:50%;pointer-events:none;
-  background:radial-gradient(closest-side,var(--lamp,transparent) 66%,transparent 100%);opacity:calc(.05 + .75*var(--lvl,.4));transition:opacity .14s linear}
+  background:radial-gradient(closest-side,var(--lamp,transparent) 76%,transparent 100%);opacity:calc(.1 + .9*var(--lvl,.4));transition:opacity .14s linear}
 .stage .ring canvas,.stage .ring img{box-shadow:0 14px 44px rgba(0,0,0,.45)}
 .np .title{font-size:29px;font-weight:660}
 #nowNote:empty{display:none}

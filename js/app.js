@@ -12,7 +12,7 @@ import { SHAPES, drawShape, fromSVG, fromPhoto } from './shapes.js';
 import { MSG } from './letters.js';
 
 const MIN_PER = .142;                       // see drawMins
-const BUILD = '20261231-glow2';
+const BUILD = '20261231-glow3';
 const $ = q => document.querySelector(q), $$ = q => [...document.querySelectorAll(q)];
 const sleep = ms => new Promise(ok => setTimeout(ok, ms));
 const count = n => n.toLocaleString();
