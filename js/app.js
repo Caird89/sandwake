@@ -12,7 +12,7 @@ import { SHAPES, drawShape, fromSVG, fromPhoto } from './shapes.js';
 import { MSG } from './letters.js';
 
 const MIN_PER = .142;                       // see drawMins
-const BUILD = '20261231-tall2';
+const BUILD = '20261231-quick1';
 const $ = q => document.querySelector(q), $$ = q => [...document.querySelectorAll(q)];
 const sleep = ms => new Promise(ok => setTimeout(ok, ms));
 const count = n => n.toLocaleString();
@@ -1381,7 +1381,7 @@ function choosePhoto(slot, rec, done) {
       cv.width = cv.height = 440;
       cv.getContext('2d').drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2,
         side, side, 0, 0, 440, 440);
-      await patterns.put({ source: 'photo', ...(rec || {}), slot, thumb: cv.toDataURL('image/webp', 0.8), upright: true });
+      await patterns.put({ source: 'photo', ...(rec || {}), slot, thumb: cv.toDataURL('image/webp', 0.8), upright: true, drawn: false });
       await readShelf(); drawSlots();
       if (deck.now) deck.tell('now', deck.now);
       if (done) done();
@@ -1464,15 +1464,28 @@ const listTitle = name => name === EVE_LIST ? 'Evening pictures' : settings.list
 // The table's own patterns come with thin line drawings. This works each one out in
 // sand, once, in the background, so they match everything else. A photo you added
 // always wins.
-const canSand = rec => Boolean(rec) && (rec.path ? /^data:image\/jpeg/.test(rec.thumb || '') : Boolean(rec.geometry) && !rec.upright);
+const canSand = rec => Boolean(rec) && (rec.path ? /^data:image\/jpeg/.test(rec.thumb || '') : Boolean(rec.geometry) && (!rec.upright || rec.drawn === true));
+// A picture the app drew has its own dark green in all four corners. One the owner photographed does not, and is never replaced.
+async function appDrew(thumb) {
+  const i = new Image(); i.src = thumb; await i.decode();
+  const c = document.createElement('canvas'); c.width = c.height = 64;
+  const g = c.getContext('2d'); g.drawImage(i, 0, 0, 64, 64);
+  return [[2, 2], [61, 2], [2, 61], [61, 61]].every(([x, y]) => { const [r, v, b] = g.getImageData(x, y, 1, 1).data; return Math.abs(r - 18) < 9 && Math.abs(v - 41) < 9 && Math.abs(b - 45) < 9; });
+}
 const picOf = rec => rec?.sand && settings.sandLook !== false && canSand(rec) ? rec.sand : rec?.thumb || null;
 let sanding = false;
+const SAND_V = 2;                         // raise it when the sand is drawn differently, and every picture is redone
 async function sandAll() {
   if (sanding || settings.sandLook === false || typeof OffscreenCanvas === 'undefined') return;
   sanding = true;
-  const note = $('#sandNote'), todo = () => shelf.filter(q => canSand(q) && !q.sand);
+  const note = $('#sandNote'), todo = () => shelf.filter(q => canSand(q) && (!q.sand || q.sandV !== SAND_V));
   let url = null, w = null;
   try {
+    for (const q of shelf) if (q.upright && q.geometry && q.thumb && q.drawn == null) {
+      q.drawn = await appDrew(q.thumb).catch(() => false);
+      const now = await patterns.one(q.slot);
+      if (now && now.thumb === q.thumb) await patterns.put({ ...now, drawn: q.drawn }, now.updated);
+    }
     const total = shelf.filter(canSand).length;
     if (!todo().length) return;
     url = URL.createObjectURL(new Blob([`${MSG.sandCode()}
@@ -1484,8 +1497,8 @@ onmessage=async e=>{const s=liveSand(380),p=e.data;for(let i=0;i<p.length;i+=2)s
       note.textContent = `Drawing these in sand, ${total - todo().length + 1} of ${total}. You can carry on.`;
       const sand = await new Promise((ok, no) => { w.onmessage = e => ok(e.data); w.onerror = () => no(new Error('no sand')); w.postMessage(Float32Array.from(pathOf(q).xy)); });
       const now = await patterns.one(q.slot);
-      q.sand = sand;
-      if (now) await patterns.put({ ...now, sand }, now.updated);
+      q.sand = sand; q.sandV = SAND_V;
+      if (now) await patterns.put({ ...now, sand, sandV: SAND_V }, now.updated);
       const tile = $(`#slotGrid .tile[data-slot="${q.slot}"]`), old = tile?.querySelector('img,canvas');
       if (old && picOf(q) === sand) { const i = document.createElement('img'); i.alt = ''; i.src = sand; old.replaceWith(i); }
       await sleep(60);
@@ -3194,7 +3207,7 @@ async function sendPattern({ slot, name, points, img = null, source, sourceName,
   await deck.put(slot, points, { step: onProgress, stop: signal, onTry: (n, all) => hint(`That did not go through. Trying another way, ${n} of ${all}`) });
   // Ready-made ones bring their picture; for the rest it is worked out in sand.
   const thumb = img || sandOf(points, { rotationDeg: turn, reverseWinding: mirror }, 340).toDataURL('image/webp', .8);
-  await patterns.put({ slot, name, thumb, upright: true, pointCount: points.length, source, sourceName, design, geometry: pack(points), settings: { rotationDeg: turn, reverseWinding: mirror } });
+  await patterns.put({ slot, name, thumb, upright: true, drawn: null, pointCount: points.length, source, sourceName, design, geometry: pack(points), settings: { rotationDeg: turn, reverseWinding: mirror } });
   await readShelf();
   drawSlots();
 }

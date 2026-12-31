@@ -21,7 +21,7 @@ function visit(db, box, mode, fn) {
 // use('pictures', 'readwrite', box => box.put(x))
 export const use = async (box, mode, fn) => visit(await cupboard(), box, mode, fn);
 
-const BLANK = { thumb: null, pointCount: 0, source: '', sourceName: '', geometry: null, settings: null, path: null, design: null, upright: false, sand: null };
+const BLANK = { thumb: null, pointCount: 0, source: '', sourceName: '', geometry: null, settings: null, path: null, design: null, upright: false, sand: null, sandV: 0, drawn: null };
 export const patterns = {
   all: () => use('patterns', 'readonly', b => b.getAll()),              // in order of number
   one: slot => use('patterns', 'readonly', b => b.get(slot)),
@@ -46,7 +46,7 @@ export async function bundle() {
   const settings = readSettings();
   PASSING.forEach(k => delete settings[k]);
   return { format: KINDS[0], version: 1, exported: new Date().toISOString(), settings,
-    patterns: (await patterns.all()).map(({ sand, geometry, ...p }) => ({ ...p, geometry: geometry && [...geometry] })) };
+    patterns: (await patterns.all()).map(({ sand, sandV, geometry, ...p }) => ({ ...p, geometry: geometry && [...geometry] })) };
 }
 export async function unbundle(data) {
   if (!KINDS.includes(data?.format)) throw new Error('That is not a backup from this app');
@@ -87,9 +87,9 @@ export async function matchUp(file, { favs, isPicture, isDay }) {
     if (change.length) await use(box, 'readwrite', x => { change.forEach(f => f(x)); });
     return out;
   }
-  const slim = ({ sand, geometry, ...p }) => ({ ...p, geometry: geometry && [...geometry] });
+  const slim = ({ sand, sandV, geometry, ...p }) => ({ ...p, geometry: geometry && [...geometry] });
   const next = { format: 'sandwake-shared', version: 1, at: new Date().toISOString(), gone: dead,
-    patterns: await pair('patterns', 'p', p => p.slot, p => p.updated || 0, p => Number.isInteger(p?.slot) && (!p.thumb || aPicture(p.thumb)), slim, (b, a) => ({ ...BLANK, ...b, sand: a?.sand || null, geometry: b.geometry ? Int32Array.from(b.geometry) : null })),
+    patterns: await pair('patterns', 'p', p => p.slot, p => p.updated || 0, p => Number.isInteger(p?.slot) && (!p.thumb || aPicture(p.thumb)), slim, (b, a) => ({ ...BLANK, ...b, sand: a?.sand || null, sandV: a?.sandV || 0, geometry: b.geometry ? Int32Array.from(b.geometry) : null })),
     pictures: await pair('pictures', 'm', p => p.id, p => p.at || p.made || 1, isPicture),
     diary: await pair('diary', 'd', d => d.id, d => d.at || d.id, isDay) };
   const mine = settings.sharedAt || 0, theirs = far.sharedAt || 0, newer = theirs > mine && far.settings;

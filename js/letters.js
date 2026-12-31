@@ -363,16 +363,17 @@ export const MSG = (() => {
   function liveSand(W) {
     const S = W / 2 - 6, br = .042 * S, lag = TRAIL * S, h = new Float32Array(W * W).fill(1), rc = Math.ceil(br * 1.8);
     let bx = null, by = 0, mx = 0, my = 0, been = [], gone = 0;
+    const b2 = br * br, far2 = 3.24 * b2, bank2 = 2.56 * b2, from = new Float64Array(8);
     const press = (x, y, ux, uy) => {
       const X0 = Math.max(0, Math.floor(x - rc)), X1 = Math.min(W - 1, Math.ceil(x + rc)), Y0 = Math.max(0, Math.floor(y - rc)), Y1 = Math.min(W - 1, Math.ceil(y + rc));
       let moved = 0, w = 0;
       for (let Y = Y0; Y <= Y1; Y++) for (let X = X0; X <= X1; X++) {
-        const r = Math.hypot(X - x, Y - y) / br;
-        if (r < 1) { const z = 1.6 * r * r, i = Y * W + X; if (h[i] > z) { moved += h[i] - z; h[i] = z; } } else if (r < 1.8) w += 1.8 - r;
+        const dx = X - x, dy = Y - y, d2 = dx * dx + dy * dy;
+        if (d2 < b2) { const z = 1.6 * d2 / b2, i = Y * W + X; if (h[i] > z) { moved += h[i] - z; h[i] = z; } } else if (d2 < far2) w += 1.8 - Math.sqrt(d2) / br;
       }
       if (moved > 0) for (let Y = Y0; Y <= Y1; Y++) for (let X = X0; X <= X1; X++) {
-        const r = Math.hypot(X - x, Y - y) / br;
-        if (r >= 1 && r < 1.8) { const i = Y * W + X; h[i] = Math.min(2.2, h[i] + moved * (1.8 - r) / w); }
+        const dx = X - x, dy = Y - y, d2 = dx * dx + dy * dy;
+        if (d2 >= b2 && d2 < far2) { const i = Y * W + X; h[i] = Math.min(2.2, h[i] + moved * (1.8 - Math.sqrt(d2) / br) / w); }
       }
       // Even in a groove already dug, the ball leaves a bank on both sides. Where two lines
       // meet, that bank closes the one it did not go through last. It never closes the arm it has just come out of.
@@ -380,15 +381,19 @@ export const MSG = (() => {
       const last = been[been.length - 1];
       gone += last ? Math.hypot(x - last[0], y - last[1]) : 0;
       been.push([x, y, gone]);
-      const from = [];
-      for (let i = been.length - 1; i >= 0 && from.length < 4; i--) if (gone - been[i][2] >= .625 * br * (from.length + 1)) from.push(been[i]);
+      let n = 0;
+      for (let i = been.length - 1; i >= 0 && n < 4; i--) if (gone - been[i][2] >= .625 * br * (n + 1)) { from[2 * n] = been[i][0]; from[2 * n + 1] = been[i][1]; n++; }
       if (been.length > 4000) been = been.slice(-2000);
       for (let Y = Y0; Y <= Y1; Y++) for (let X = X0; X <= X1; X++) {
-        const d = Math.hypot(X - x, Y - y), r = d / br;
-        if (r >= 1 && r < 1.6 && Math.abs((X - x) * ux + (Y - y) * uy) < .3 * d) {
-          const z = BANK * (1 - Math.abs(r - 1.25) / .35), i = Y * W + X;
-          if (h[i] < z && !from.some(q => Math.hypot(X - q[0], Y - q[1]) < br)) h[i] = z;
-        }
+        const dx = X - x, dy = Y - y, d2 = dx * dx + dy * dy;
+        if (d2 < b2 || d2 >= bank2) continue;
+        const i = Y * W + X, along = dx * ux + dy * uy;
+        if (h[i] >= BANK || along * along >= .09 * d2) continue;
+        const z = BANK * (1 - Math.abs(Math.sqrt(d2) / br - 1.25) / .35);
+        if (h[i] >= z) continue;
+        let own = false;
+        for (let k = 0; k < n && !own; k++) { const a = X - from[2 * k], b = Y - from[2 * k + 1]; own = a * a + b * b < b2; }
+        if (!own) h[i] = z;
       }
     };
     const move = (px, py) => {
