@@ -8,7 +8,7 @@ const TRAIL = .039;
 // How high a bank it leaves beside it, where 1 is flat sand: also from photos.
 const BANK = 1.1;
 // How far under a letter its row lies: any closer and the bank of that row buries the flat foot of an L, E or 2.
-const UNDER = .06;
+const UNDER = .06, FLAT = .125;          // flat feet need the full gap: at .07 the rows still buried a real 2
 
 export const MSG = (() => {
   const G = 600, TAU = Math.PI * 2;
@@ -327,22 +327,33 @@ export const MSG = (() => {
   // Loose lines in table units, as drawn. Lines that touch become one part.
   const sketch = lines => rake({ items: walks(lines), lift: null, size: 1 });
   function rake({ items, lift, size }) {
-    const rows = [], todo = items.map(w => ({ w, x: w[0][0], y: w[0][1] }));
+    const rows = [], todo = items.map(w => {
+      const [x, y] = w[0]; let flat = false, a = null;
+      for (const q of w) { if (q[1] > y + .012) a = null; else if (a === null) a = q[0]; else if (Math.abs(q[0] - a) > .1) { flat = true; break; } }
+      return { w, x, y, under: flat ? Math.max(UNDER, Math.min(FLAT, y + .97)) : UNDER };
+    });
+    // Out to the part and back. A flat one is drawn from further off, and the mark that leaves is raked over.
+    const visit = (h, at, v) => {
+      const l = Math.max(h.x - .08, -.97 * Math.sqrt(1 - v * v)), r = Math.min(h.x + .08, .97 * Math.sqrt(1 - v * v));
+      rows.push(at(h.x), ...h.w);
+      if (h.under > .1) rows.push([h.x, v + .042], [l, v + .042], [r, v + .042], [r, v + .021], [l, v + .021], [l, v]);
+      rows.push(at(h.x));
+    };
     for (let i = 0; i < 200; i++) { const a = Math.PI / 2 + TAU * i / 199; rows.push([Math.cos(a), Math.sin(a)]); }
     let dir = 1;
     for (let v = .999; v > -1; v -= .021) {
       const w = Math.sqrt(Math.max(1 - v * v, 1e-6)), here = [];
       const at = u => lift ? inside(u, v + lift(u, v) * Math.sqrt(Math.max(0, Math.min(1, (1 - Math.abs(u) / w) / .04)))) : [u, v];
-      for (let i = todo.length; i--;) if (todo[i].y - UNDER >= v) here.push(...todo.splice(i, 1));
+      for (let i = todo.length; i--;) if (todo[i].y - todo[i].under >= v) here.push(...todo.splice(i, 1));
       here.sort((a, b) => (a.x - b.x) * dir);
       const n = Math.max(16, Math.round(w * 300));
       let k = 0;
       for (let i = 0; i < n; i++) {
         const u = dir * (-w + 2 * w * i / (n - 1));
-        for (; k < here.length && (here[k].x - u) * dir <= 0; k++) rows.push(at(here[k].x), ...here[k].w, at(here[k].x));
+        for (; k < here.length && (here[k].x - u) * dir <= 0; k++) visit(here[k], at, v);
         rows.push(at(u));
       }
-      for (; k < here.length; k++) rows.push(at(here[k].x), ...here[k].w, at(here[k].x));
+      for (; k < here.length; k++) visit(here[k], at, v);
       dir = -dir;
     }
     let p = rows;
@@ -363,7 +374,7 @@ export const MSG = (() => {
   function liveSand(W) {
     const S = W / 2 - 6, br = .042 * S, lag = TRAIL * S, h = new Float32Array(W * W).fill(1), rc = Math.ceil(br * 1.8);
     let bx = null, by = 0, mx = 0, my = 0, been = [], gone = 0;
-    const b2 = br * br, far2 = 3.24 * b2, bank2 = 2.56 * b2, from = new Float64Array(8);
+    const b2 = br * br, far2 = 3.24 * b2, bank2 = far2, from = new Float64Array(8);
     const press = (x, y, ux, uy) => {
       const X0 = Math.max(0, Math.floor(x - rc)), X1 = Math.min(W - 1, Math.ceil(x + rc)), Y0 = Math.max(0, Math.floor(y - rc)), Y1 = Math.min(W - 1, Math.ceil(y + rc));
       let moved = 0, w = 0;
@@ -377,7 +388,7 @@ export const MSG = (() => {
       }
       // Even in a groove already dug, the ball leaves a bank on both sides. Where two lines
       // meet, that bank closes the one it did not go through last. It never closes the arm it has just come out of.
-      // Fitted to photos of seven drawings on a real table.
+      // Fitted to photos of eight drawings on a real table.
       const last = been[been.length - 1];
       gone += last ? Math.hypot(x - last[0], y - last[1]) : 0;
       been.push([x, y, gone]);
@@ -389,7 +400,7 @@ export const MSG = (() => {
         if (d2 < b2 || d2 >= bank2) continue;
         const i = Y * W + X, along = dx * ux + dy * uy;
         if (h[i] >= BANK || along * along >= .09 * d2) continue;
-        const z = BANK * (1 - Math.abs(Math.sqrt(d2) / br - 1.25) / .35);
+        const z = BANK * (1 - Math.abs(Math.sqrt(d2) / br - 1.4) / .6);
         if (h[i] >= z) continue;
         let own = false;
         for (let k = 0; k < n && !own; k++) { const a = X - from[2 * k], b = Y - from[2 * k + 1]; own = a * a + b * b < b2; }

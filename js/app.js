@@ -12,7 +12,7 @@ import { SHAPES, drawShape, fromSVG, fromPhoto } from './shapes.js';
 import { MSG } from './letters.js';
 
 const MIN_PER = .142;                       // see drawMins
-const BUILD = '20261231-quick1';
+const BUILD = '20261231-feet1';
 const $ = q => document.querySelector(q), $$ = q => [...document.querySelectorAll(q)];
 const sleep = ms => new Promise(ok => setTimeout(ok, ms));
 const count = n => n.toLocaleString();
@@ -1474,7 +1474,7 @@ async function appDrew(thumb) {
 }
 const picOf = rec => rec?.sand && settings.sandLook !== false && canSand(rec) ? rec.sand : rec?.thumb || null;
 let sanding = false;
-const SAND_V = 2;                         // raise it when the sand is drawn differently, and every picture is redone
+const SAND_V = 3;                         // raise it when the sand is drawn differently, and every picture is redone
 async function sandAll() {
   if (sanding || settings.sandLook === false || typeof OffscreenCanvas === 'undefined') return;
   sanding = true;
