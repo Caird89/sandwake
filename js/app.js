@@ -12,7 +12,7 @@ import { SHAPES, drawShape, fromSVG, fromPhoto } from './shapes.js';
 import { MSG, effort } from './letters.js';
 
 const MIN_PER = .142;                       // see drawMins
-const BUILD = '20261231-bend1';
+const BUILD = '20261231-check1';
 const $ = q => document.querySelector(q), $$ = q => [...document.querySelectorAll(q)];
 const sleep = ms => new Promise(ok => setTimeout(ok, ms));
 const count = n => n.toLocaleString();
@@ -3205,6 +3205,7 @@ async function sendPattern({ slot, name, points, img = null, source, sourceName,
   await deck.put(slot, points, { step: onProgress, stop: signal, onTry: (n, all) => hint(`That did not go through. Trying another way, ${n} of ${all}`) });
   // Ready-made ones bring their picture; for the rest it is worked out in sand.
   const thumb = img || sandOf(points, { rotationDeg: turn, reverseWinding: mirror }, 340).toDataURL('image/webp', .8);
+  if (settings.took?.[slot]) { const { [slot]: _, ...took } = settings.took; keep({ took }); }      // timed with what was there before
   await patterns.put({ slot, name, thumb, upright: true, drawn: null, pointCount: points.length, source, sourceName, design, geometry: pack(points), settings: { rotationDeg: turn, reverseWinding: mirror } });
   await readShelf();
   drawSlots();

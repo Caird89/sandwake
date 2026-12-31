@@ -358,7 +358,7 @@ export const MSG = (() => {
     let dir = 1;
     for (let v = .999; v > -1; v -= .021) {
       const w = Math.sqrt(Math.max(1 - v * v, 1e-6)), here = [];
-      const at = u => lift ? inside(u, v + lift(u, v) * Math.sqrt(Math.max(0, Math.min(1, (1 - Math.abs(u) / w) / .04)))) : [u, bend(u, v)];
+      const at = u => lift ? inside(u, bend(u, v) + lift(u, v) * Math.sqrt(Math.max(0, Math.min(1, (1 - Math.abs(u) / w) / .04)))) : [u, bend(u, v)];
       for (let i = todo.length; i--;) if (todo[i].y - UNDER >= v) { const [h] = todo.splice(i, 1); here.push(h); for (const [l, r] of h.feet) bends.push({ l, r, y: h.y }); }
       here.sort((a, b) => (a.x - b.x) * dir);
       const n = Math.max(16, Math.round(w * 300));
@@ -373,7 +373,7 @@ export const MSG = (() => {
     }
     let p = rows;
     if (lift && widestGap(p) > .032) {   // plain rows leave no gap, only a sliver where they bend round a foot
-                // a plain sweep first, so nothing old is left
+      // a plain sweep first, so nothing old is left
       const n = Math.floor(1 / .034), pre = [];
       for (let i = 0, N = n * 170; i < N; i++) { const f = i / (N - 1), a = f * n * TAU + Math.PI / 2; pre.push([f * Math.cos(a), f * Math.sin(a)]); }
       p = pre.concat(rows);
