@@ -12,7 +12,7 @@ import { SHAPES, drawShape, fromSVG, fromPhoto } from './shapes.js';
 import { MSG } from './letters.js';
 
 const MIN_PER = .142;                       // see drawMins
-const BUILD = '20261231-time1';
+const BUILD = '20261231-diary1';
 const $ = q => document.querySelector(q), $$ = q => [...document.querySelectorAll(q)];
 const sleep = ms => new Promise(ok => setTimeout(ok, ms));
 const count = n => n.toLocaleString();
@@ -2060,9 +2060,9 @@ function daySheet(d) {
       <button class="btn ghost full danger" id="dyDel">Remove from the diary</button>`;
     const src = d.photo || d.img; $('#dyPic').classList.toggle('hidden', !src); if (src) $('#dyPic').src = src;
     $('#dyName').value = d.name; $('#dyNote').value = d.note || '';
-    const keep = async o => { Object.assign(d, o); await diaryTx('readwrite', st => st.put({ ...d, at: Date.now() })); showDiary(); };
-    $('#dyName').addEventListener('change', e => keep({ name: e.target.value.trim() || d.name }));
-    $('#dyNote').addEventListener('change', e => keep({ note: e.target.value.trim() }));
+    const save = async o => { Object.assign(d, o); await diaryTx('readwrite', st => st.put({ ...d, at: Date.now() })); showDiary(); };
+    $('#dyName').addEventListener('change', e => save({ name: e.target.value.trim() || d.name }));
+    $('#dyNote').addEventListener('change', e => save({ note: e.target.value.trim() }));
     $('#dyPhoto').textContent = d.photo ? 'Change the photo' : 'Add a photo';
     $('#dyPhoto').addEventListener('click', () => { shut(); pickDayPhoto(d.id); });
     if (d.slot && deck.online && deck.slots.includes(d.slot)) { $('#dyPlay').classList.remove('hidden'); $('#dyPlay').addEventListener('click', () => { shut(); playSlot(d.slot); go('table'); }); }
