@@ -331,6 +331,17 @@ export const MSG = (() => {
     fine = o.fine; look = o.look; edge = o.border === 'none' ? 0 : .16;
     return rake(compose(text, o));
   }
+  // One row of plain capitals as loose lines, to go under a logo. Null when it would be too small to read.
+  function row(text, y, h) {
+    const { text: t } = clean(text, false), all = [...t.trim()];
+    if (!all.length) return null;
+    const half = Math.sqrt(Math.max(0, .86 ** 2 - Math.max(Math.abs(y), Math.abs(y + h)) ** 2)), gap = .125;
+    const w = all.reduce((q, c) => q + (c === ' ' ? .22 : LET[c][0]), 0), sx = Math.min(h * 1.12, (2 * half - gap * (all.length - 1)) / w);
+    if (sx < .17) return null;
+    let x = -(w * sx + gap * (all.length - 1)) / 2; const o = [];
+    for (const c of all) { if (c !== ' ') for (const q of strokes(c)) o.push(dens(q, .03).p.map(([a, b]) => [x + a * sx, y + b * h])); x += (c === ' ' ? .22 : LET[c][0]) * sx + gap; }
+    return o;
+  }
   // Loose lines in table units, as drawn. Lines that touch become one part.
   const sketch = lines => rake({ items: walks(lines), lift: null, size: 1 });
   function rake({ items, lift, size }) {
@@ -475,5 +486,5 @@ export const MSG = (() => {
   }
   const rowsOf = p => p.map(([x, y]) => [(Math.atan2(y, x) + TAU) % TAU, Math.min(1, Math.hypot(x, y))]);
   const ahead = rows => rowsOf(lead(dens(rows.map(([a, r]) => [Math.cos(a) * r, Math.sin(a) * r]), .006).p, TRAIL));
-  return { ahead, loadFont, clean, path, sketch, sandPicture, liveSand, rowsOf, widestGap, sandCode: () => `const TRAIL=${TRAIL},BANK=${BANK},document={createElement:()=>new OffscreenCanvas(1,1)};${blur}\n${liveSand}` };
+  return { row, ahead, loadFont, clean, path, sketch, sandPicture, liveSand, rowsOf, widestGap, sandCode: () => `const TRAIL=${TRAIL},BANK=${BANK},document={createElement:()=>new OffscreenCanvas(1,1)};${blur}\n${liveSand}` };
 })();

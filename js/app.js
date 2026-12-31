@@ -10,9 +10,10 @@ import { Deck } from './deck.js';
 import { patterns, use, freeNumber, OWN_FROM, OWN_TO, readSettings, writeSettings, bundle, unbundle, gone, linkedFile, linkFile, matchUp, SHARED } from './keep.js';
 import { SHAPES, drawShape, fromSVG, fromPhoto } from './shapes.js';
 import { MSG, effort } from './letters.js';
+import { trace, filling } from './trace.js';
 
 const MIN_PER = .142;                       // see drawMins
-const BUILD = '20261231-ready1';
+const BUILD = '20261231-logo1';
 const $ = q => document.querySelector(q), $$ = q => [...document.querySelectorAll(q)];
 const sleep = ms => new Promise(ok => setTimeout(ok, ms));
 const count = n => n.toLocaleString();
@@ -2404,7 +2405,7 @@ shapePick.addEventListener('change', showKnobs);
 const knobs = () => Object.fromEntries($$('#shapeKnobs input').map(i => [i.dataset.knob, +i.value]));
 
 // Which card belongs to which way of making something. Messages and drawings have a picture of their own.
-const CARDS = { generator: '#panelGenerator', gallery: '#panelGallery', message: '#panelMessage', draw: '#panelDraw', file: '#panelFile', svg: '#panelFile', image: '#panelFile' };
+const CARDS = { generator: '#panelGenerator', gallery: '#panelGallery', message: '#panelMessage', draw: '#panelDraw', logo: '#panelLogo', file: '#panelFile', svg: '#panelFile', image: '#panelFile' };
 const FILES = {
   file: ['Pattern file', 'Choose a .thr file', 'The usual kind for sand tables', '.thr,.txt,text/plain'],
   svg: ['Line drawing', 'Choose an SVG', 'Outlines come out best', '.svg,image/svg+xml'],
@@ -2420,11 +2421,11 @@ $$('#srcSeg button').forEach(b => b.addEventListener('click', () => {
   $('#workName').value = '';              // the last thing's name does not belong to this one
   nextSpot();
   for (const id of new Set(Object.values(CARDS))) $(id).classList.toggle('hidden', id !== CARDS[src]);
-  $('#tray').classList.toggle('hidden', src === 'message' || src === 'draw');
+  $('#tray').classList.toggle('hidden', src === 'message' || src === 'draw' || src === 'logo');
   $('#photoKnobs').classList.toggle('hidden', src !== 'image');
   $('#linkRow').classList.toggle('hidden', work.source !== 'file');
   if (file) { [$('#fileTitle').textContent, $('#fileAsk').textContent, $('#fileHelp').textContent, $('#pickFile').accept] = file; $('#pickFile').value = ''; $('#fileSays').textContent = ''; $('#workName').value = ''; }
-  ({ generator: showKnobs, gallery: loadGallery, message: queueMessage, draw: drawChanged })[src]?.();
+  ({ generator: showKnobs, gallery: loadGallery, message: queueMessage, draw: drawChanged, logo: logoSoon })[src]?.();
   showTray(); showSize(); freeButtons();
 }));
 
@@ -2702,6 +2703,98 @@ $('#btnDrawSave').addEventListener('click', async () => {
     $('#btnDrawSave').disabled = true;
     hint('Saved in Patterns, under Mine');
   } catch { hint('Could not save that', true); }
+});
+
+// ---- logo. A flat picture becomes lines, the owner taps away what is not wanted, and words can go under it.
+const logoPad = $('#logoPad');
+let logo = null, logoItem = null, logoTimer = null, logoTurn = 0;
+// One row of words if it fits, else two. Returns the lines and how low the picture may come.
+function logoWords(text) {
+  const t = text.trim().replace(/\s+/g, ' '); if (!t) return { lines: [], low: -1 };
+  const one = MSG.row(t, -.60, .32); if (one?.length) return { lines: one, low: -.18 };
+  let best = null;
+  for (let i = 1; i < t.length - 1; i++) if (' -\u2013'.includes(t[i])) {
+    const a = t.slice(0, i).replace(/[ \-\u2013]+$/, ''), b = t.slice(i + 1).replace(/^[ \-\u2013]+/, ''), up = MSG.row(a, -.355, .27), down = MSG.row(b, -.745, .27);
+    if (up?.length && down?.length && (!best || Math.abs(a.length - b.length) < best.odd)) best = { lines: [...up, ...down], low: .02, odd: Math.abs(a.length - b.length) };
+  }
+  return best;
+}
+const logoSeen = () => logo ? [...logo.lines.filter((_, i) => !logo.off.includes(i)), ...logo.words] : [];
+function logoFit() {                      // what is left fills the table, above the words
+  const w = logoWords($('#logoWords').value), move = filling(logo.raw.filter((_, i) => !logo.off.includes(i)), w?.low ?? -1);
+  logo.lines = logo.raw.map(l => l.map(move)); logo.words = w?.lines || []; logo.tooLong = !w;
+  paintLogo(); logoSoon();
+}
+function paintLogo() {
+  const g = logoPad.getContext('2d'), Z = logoPad.width; g.clearRect(0, 0, Z, Z);
+  g.strokeStyle = 'rgba(40,34,26,.25)'; g.lineWidth = 2; g.beginPath(); g.arc(Z / 2, Z / 2, .92 * Z / 2, 0, 7); g.stroke();
+  g.lineWidth = .075 * Z / 2; g.lineCap = g.lineJoin = 'round';
+  const put = (l, c) => { g.strokeStyle = c; g.beginPath(); l.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo']((x + 1) * Z / 2, (1 - y) * Z / 2)); g.stroke(); };
+  logo?.lines.forEach((l, i) => { if (logo.off.includes(i)) put(l, 'rgb(190,174,139)'); });
+  logo?.lines.forEach((l, i) => { if (!logo.off.includes(i)) put(l, 'rgb(70,61,45)'); });
+  logo?.words.forEach(l => put(l, 'rgb(112,99,75)'));
+  $('#btnLogoUndo').disabled = !logo?.off.length;
+}
+function logoTrace() {                    // find the lines again; what was tapped away belongs to the old ones
+  if (!logo) return;
+  try {
+    const t = trace(logo.picture, { look: logo.look, detail: $('#logoDetail').value / 100 });
+    Object.assign(logo, { raw: t.lines, off: [] });
+    $('#logoSays').textContent = 'Tap a line to remove it. Tap it again to bring it back.' + (t.left ? ` ${t.left === 1 ? 'One part was' : `${t.left} parts were`} too small and left out.` : '');
+  } catch (e) { Object.assign(logo, { raw: [], off: [] }); $('#logoSays').textContent = e.message; }
+  logoFit();
+}
+function logoSoon() {
+  clearTimeout(logoTimer); const mine = ++logoTurn;
+  work.rows = null; work.points = null; if (work.source === 'logo') freeButtons();
+  if (!logoSeen().length) { $('#logoPic').classList.add('hidden'); $('#btnLogoSave').classList.add('hidden'); $('#logoNote').textContent = ''; return; }
+  $('#logoNote').textContent = 'Raking\u2026';
+  logoTimer = setTimeout(async () => {
+    await sleep(20); if (mine !== logoTurn || work.source !== 'logo') return;
+    try {
+      const { p, T } = MSG.sketch(logoSeen()), pic = MSG.sandPicture(p, 420), rows = MSG.rowsOf(p), minutes = Math.round(T * MIN_PER), name = logo.name;
+      $('#logoPic').getContext('2d').drawImage(pic, 0, 0); $('#logoPic').classList.remove('hidden');
+      logoItem = { id: `logo-${Date.now().toString(36)}`, made: Date.now(), name, minutes, timed: 2, img: pic.toDataURL('image/jpeg', .85), thr: rows.map(([t, r]) => `${t.toFixed(4)} ${r.toFixed(4)}`).join('\n') };
+      Object.assign(work, { rows, sniff: null, sourceName: name, img: logoItem.img, design: `m:${logoItem.id}` });
+      if (!$('#workName').value.trim()) $('#workName').value = name;
+      $('#logoNote').textContent = `About ${minutes} minutes.${logo.tooLong ? ' Those words are too long to read in sand, so they are left out. Try fewer.' : ''}`;
+      $('#btnLogoSave').classList.remove('hidden'); $('#btnLogoSave').disabled = false;
+      build();
+    } catch { $('#logoNote').textContent = 'Could not turn that into a pattern. Try removing a few lines.'; }
+  }, 350);
+}
+$('#logoSpot').addEventListener('click', () => $('#logoFile').click());
+$('#btnLogoNew').addEventListener('click', () => $('#logoFile').click());
+$('#logoFile').addEventListener('change', async e => {
+  const [f] = e.target.files; e.target.value = ''; if (!f) return;
+  const url = URL.createObjectURL(f);
+  try {
+    const i = new Image(); i.src = url; await i.decode();
+    // Some SVG files have no size of their own.
+    const c = document.createElement('canvas'), k = 900 / Math.max(i.naturalWidth || 900, i.naturalHeight || 900); c.width = Math.round((i.naturalWidth || 900) * k); c.height = Math.round((i.naturalHeight || 900) * k);
+    c.getContext('2d').drawImage(i, 0, 0, c.width, c.height);
+    logo = { picture: c, name: f.name.replace(/\.[^.]+$/, '').slice(0, 40) || 'Logo', look: logo?.look || 'auto', raw: [], lines: [], words: [], off: [] };
+    $('#workName').value = ''; $('#logoWork').classList.remove('hidden'); $('#logoSpot').classList.add('hidden');
+    logoTrace();
+  } catch { hint('Could not read that picture', true); } finally { URL.revokeObjectURL(url); }
+});
+logoPad.addEventListener('click', e => {
+  if (!logo) return;
+  const r = logoPad.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 2 - 1, y = 1 - (e.clientY - r.top) / r.height * 2;
+  let best = .09, hit = -1;
+  logo.lines.forEach((l, n) => { for (let i = 1; i < l.length; i++) { const [a, b] = [l[i - 1], l[i]], u = b[0] - a[0], v = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * u + (y - a[1]) * v) / (u * u + v * v || 1))), d = Math.hypot(x - a[0] - t * u, y - a[1] - t * v); if (d < best) { best = d; hit = n; } } });
+  if (hit < 0) return;
+  logo.off = logo.off.includes(hit) ? logo.off.filter(i => i !== hit) : [...logo.off, hit];
+  logoFit();
+});
+$('#btnLogoUndo').addEventListener('click', () => { if (!logo) return; logo.off = logo.off.slice(0, -1); logoFit(); });
+$$('#logoLook button').forEach(b => b.addEventListener('click', () => { $$('#logoLook button').forEach(x => x.classList.toggle('on', x === b)); if (logo) { logo.look = b.dataset.n; logoTrace(); } }));
+const logoSize = () => { const v = +$('#logoDetail').value; $('#logoDetailVal').textContent = v < 34 ? 'Leave out' : v < 67 ? 'Some' : 'Keep'; };
+$('#logoDetail').addEventListener('input', logoSize); $('#logoDetail').addEventListener('change', logoTrace); logoSize();
+let wordsTimer = null; $('#logoWords').addEventListener('input', () => { clearTimeout(wordsTimer); wordsTimer = setTimeout(() => { if (logo) logoFit(); }, 500); });
+$('#btnLogoSave').addEventListener('click', async () => {
+  if (!logoItem) return;
+  try { await mineTx('readwrite', st => st.put({ ...logoItem, name: $('#workName').value.trim() || logoItem.name })); navigator.storage?.persist?.().catch(() => {}); await renderMine(); $('#btnLogoSave').disabled = true; hint('Saved in Patterns, under Mine'); } catch { hint('Could not save that', true); }
 });
 
 const isPicture = it => it && typeof it.id === 'string' && /^[\w-]+$/.test(it.id) && typeof it.name === 'string'
@@ -3217,7 +3310,7 @@ async function sendWork(thenPlay) {
   if (!(slot >= 1 && slot <= OWN_TO)) { hint(`The number has to be from 1 to ${OWN_TO}`, true); return; }
   if (deck.slots.includes(slot) && !await sure('Replace that one?', `${nameOf(slot)} is on the table under number ${slot}. This puts the new one in its place.`, 'Replace it')) return;
   const { points, img = null, source, sourceName, design = null } = work, name = $('#workName').value.trim() || sourceName || `Pattern ${slot}`;
-  const kept = source === 'message' ? msgItem : source === 'draw' ? drawItem : null;
+  const kept = source === 'message' ? msgItem : source === 'draw' ? drawItem : source === 'logo' ? logoItem : null;
   work.busy = true; freeButtons();
   stopper = new AbortController();
   $('#sendBox').classList.remove('hidden');

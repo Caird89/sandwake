@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Sandwake camera</title>
+<style>
+body{margin:0;background:#0b1f24;color:#e8f3f1;font:16px/1.5 system-ui,sans-serif;min-height:100vh;display:flex;flex-direction:column}
+header{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 16px}
+h1{font-size:18px;margin:0 auto 0 0}
+button,select{font:inherit;color:inherit;background:#17383f;border:1px solid #2b545c;border-radius:12px;padding:10px 16px;max-width:60vw}
+#go{background:#8fe3d0;color:#08201f;border:0;font-weight:650}
+video{flex:1;min-height:0;width:100%;max-height:calc(100vh - 110px);object-fit:contain;background:#000}
+p{margin:0;padding:8px 16px 14px;color:#a9c5c4;font-size:14px}
+</style></head><body>
+<header><h1>Sandwake camera</h1><select id="which" hidden aria-label="Camera"></select><button id="turn" hidden>Turn</button><button id="go">Start camera</button></header>
+<video id="v" playsinline muted autoplay></video>
+<p id="says">Point the camera straight down at the table, then press Start. The picture stays in this browser: this page does not record it or send it anywhere.</p>
+<script>
+const q = s => document.querySelector(s); let stream = null, deg = 0;
+async function start(id) {
+  stream?.getTracks().forEach(t => t.stop());
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { ...(id ? { deviceId: { exact: id } } : { facingMode: { ideal: 'environment' } }), width: { ideal: 1920 }, height: { ideal: 1080 } } });
+  } catch (e) { q('#says').textContent = e.name === 'NotAllowedError' ? 'The camera was not allowed. Use the camera icon in the address bar to allow it, then press Start again.' : 'No camera could be started. Close any other app that is using it, then try again.'; return; }
+  q('#v').srcObject = stream; q('#go').textContent = 'Stop camera'; q('#turn').hidden = false;
+  const all = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput'), on = stream.getVideoTracks()[0].getSettings().deviceId;
+  q('#which').replaceChildren(...all.map((d, i) => new Option(d.label || `Camera ${i + 1}`, d.deviceId, false, d.deviceId === on))); q('#which').hidden = all.length < 2;
+  q('#says').textContent = 'Camera on. Nothing is recorded or sent by this page.';
+  stream.getVideoTracks()[0].onended = stop;
+  try { await navigator.wakeLock?.request('screen'); } catch { /* not allowed here */ }
+}
+function stop() { stream?.getTracks().forEach(t => t.stop()); stream = null; q('#v').srcObject = null; q('#go').textContent = 'Start camera'; q('#turn').hidden = true; q('#says').textContent = 'Camera off.'; }
+q('#go').onclick = () => stream ? stop() : start();
+q('#which').onchange = e => start(e.target.value);
+q('#turn').onclick = () => { deg = (deg + 180) % 360; q('#v').style.transform = `rotate(${deg}deg)`; };
+</script></body></html>

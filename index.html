@@ -264,15 +264,16 @@
           <button data-way="message"><img src="./art/message.jpg" alt=""><b>Message</b><span>Write words in the sand</span></button>
           <button data-way="draw"><img src="./gallery/butterfly-bold.jpg" alt="" loading="lazy"><b>Draw</b><span>Use your finger, or trace a photo</span></button>
           <button data-way="image"><img src="./gallery/tiger.jpg" alt="" loading="lazy"><b>Photo</b><span>Turn a picture into sand</span></button>
-          <button data-way="generator"><img src="./gallery/kaleidoscope-bold.jpg" alt="" loading="lazy"><b>Shapes</b><span>Spirals, petals and curves</span></button>
+          <button data-way="logo"><img src="./art/logo.jpg" alt="" loading="lazy"><b>Logo</b><span>Clean lines from a logo or icon</span></button>
         </div>
         <div class="lines">
+          <button data-way="generator"><span>Shapes<i>Spirals, petals and curves</i></span></button>
           <button data-way="file"><span>Pattern file<i>Sand table files ending in .thr</i></span></button>
           <button data-way="svg"><span>SVG drawing<i>Line art from a drawing app</i></span></button>
         </div>
       </div>
       <button id="studioBack"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.500 5.500 8 12l6.500 6.500"/></svg>Make something else</button>
-      <div id="srcSeg"><button data-src="message"></button><button data-src="draw"></button><button data-src="generator"></button><button data-src="gallery"></button><button data-src="image"></button><button data-src="svg"></button><button data-src="file"></button></div>
+      <div id="srcSeg"><button data-src="message"></button><button data-src="draw"></button><button data-src="generator"></button><button data-src="gallery"></button><button data-src="image"></button><button data-src="logo"></button><button data-src="svg"></button><button data-src="file"></button></div>
             <!-- draw: finger lines, ploughed as grooves -->
       <div class="card hidden" id="panelDraw">
         <h2>Draw with your finger</h2>
@@ -293,6 +294,25 @@
         <canvas id="drawPic" width="420" height="420" class="hidden"></canvas>
         <div class="note" id="drawNote" style="text-align:center;margin:12px 0 0">Simple shapes with some space between the lines come out best.</div>
         <button class="btn full hidden" id="btnDrawSave" style="margin-top:12px">Save to My pictures</button>
+      </div>
+
+      <!-- logo: a flat picture as grooves, tidied by hand -->
+      <div class="card hidden" id="panelLogo">
+        <h2>Logo</h2>
+        <button class="drop" id="logoSpot"><b>Choose a picture</b><span class="tiny">Simple shapes on a plain background come out best</span></button>
+        <input type="file" id="logoFile" accept="image/*,.svg" class="hidden">
+        <div id="logoWork" class="hidden">
+          <canvas id="logoPad" width="720" height="720" tabindex="0" role="img" aria-label="The lines found in your picture"></canvas>
+          <div class="note" id="logoSays" style="text-align:center;margin:10px 0 0"></div>
+          <div class="row" style="gap:8px;margin-top:12px"><button class="btn ghost grow" id="btnLogoUndo" disabled>Undo</button><button class="btn ghost grow" id="btnLogoNew">Other picture</button></div>
+          <div class="fld" style="margin-top:14px"><span>Draw it as</span>
+            <div class="seg" id="logoLook"><button data-n="auto" class="on">Best guess</button><button data-n="middle">Single lines</button><button data-n="edge">Outlines</button></div></div>
+          <div class="sl"><div class="top"><b>Small parts</b><span id="logoDetailVal"></span></div><input type="range" id="logoDetail" min="0" max="100" step="5" value="50"></div>
+          <label class="fld"><span>Words underneath</span><input type="text" id="logoWords" maxlength="22" placeholder="Since 1981" autocomplete="off"></label>
+          <canvas id="logoPic" width="420" height="420" class="hidden"></canvas>
+          <div class="note" id="logoNote" style="text-align:center;margin:12px 0 0"></div>
+          <button class="btn full hidden" id="btnLogoSave" style="margin-top:12px">Save to My pictures</button>
+        </div>
       </div>
 
       <!-- message: typed words, drawn as lettering -->

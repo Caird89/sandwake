@@ -177,8 +177,9 @@ body{margin:0;min-height:100%}
 .galGrid .nm{white-space:normal;line-height:1.25;min-height:2.5em}
 .seg{overflow-x:auto;scrollbar-width:none}.seg::-webkit-scrollbar{display:none}
 #srcSeg button{flex:1 0 auto;padding:10px 11px}
-#drawPad{display:block;width:100%;max-width:360px;margin:0 auto;border-radius:50%;touch-action:none;background:#c9b995;cursor:crosshair}
-#msgPic,#drawPic{display:block;width:100%;max-width:340px;margin:12px auto 0;border-radius:50%}
+#drawPad,#logoPad{display:block;width:100%;max-width:360px;margin:0 auto;border-radius:50%;touch-action:none;background:#c9b995;cursor:crosshair}
+#logoPad{touch-action:manipulation;cursor:pointer}
+#msgPic,#drawPic,#logoPic{display:block;width:100%;max-width:340px;margin:12px auto 0;border-radius:50%}
 #msgText{resize:none;font-size:17px}
 
 
@@ -414,7 +415,7 @@ main{overflow-x:clip}
   #panelMessage>*{grid-column:1}
   #panelMessage>#msgPic{grid-column:2;grid-row:1/span 7;max-width:460px;margin-top:0}
   #panelMessage>#btnMsgSave{justify-self:start;min-width:240px}
-  #drawPad,#drawPic{max-width:520px}
+  #drawPad,#drawPic,#logoPad,#logoPic{max-width:520px}
   #v-colour.active{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);column-gap:48px;align-content:start}
   #v-colour>*{grid-column:2}
   #v-colour>.backlink,#v-colour>.big{grid-column:1/-1}
