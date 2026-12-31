@@ -485,4 +485,5 @@ details.adv[open]>summary::after{content:"\2212"}
   background:radial-gradient(closest-side,var(--next) 73%,rgb(from var(--next) r g b / .45) 77%,transparent 83%);opacity:0;transition:opacity 1.2s,--next 1.2s}
 .stage .ring.soon::after{opacity:calc(.08 + .5*var(--lvl,.4))}
 /* The glow reaches behind the name, so the name stays plain white */
+#v-table .titlerow{position:relative;z-index:1}
 #v-table #nowName{color:#fff;background:none;-webkit-text-fill-color:#fff;text-shadow:0 1px 10px #0008}
