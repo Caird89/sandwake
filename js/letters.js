@@ -5,6 +5,8 @@
 // How far the ball trails the magnet, in table radii: fitted to photos of four drawings on a real
 // table (.0415 .0414 .0365 .0362). Steering this far ahead keeps corners square and loops closed.
 const TRAIL = .039;
+// How high a bank it leaves beside it, where 1 is flat sand: also from photos.
+const BANK = .9;
 
 export const MSG = (() => {
   const G = 600, TAU = Math.PI * 2;
@@ -349,7 +351,7 @@ export const MSG = (() => {
   function liveSand(W) {
     const S = W / 2 - 6, br = .042 * S, lag = TRAIL * S, h = new Float32Array(W * W).fill(1), rc = Math.ceil(br * 1.8);
     let bx = null, by = 0, mx = 0, my = 0;
-    const press = (x, y) => {
+    const press = (x, y, ux, uy) => {
       const X0 = Math.max(0, Math.floor(x - rc)), X1 = Math.min(W - 1, Math.ceil(x + rc)), Y0 = Math.max(0, Math.floor(y - rc)), Y1 = Math.min(W - 1, Math.ceil(y + rc));
       let moved = 0, w = 0;
       for (let Y = Y0; Y <= Y1; Y++) for (let X = X0; X <= X1; X++) {
@@ -360,6 +362,15 @@ export const MSG = (() => {
         const r = Math.hypot(X - x, Y - y) / br;
         if (r >= 1 && r < 1.8) { const i = Y * W + X; h[i] = Math.min(2.2, h[i] + moved * (1.8 - r) / w); }
       }
+      // Even in a groove already dug, the ball leaves a bank on both sides. Where two lines
+      // meet, that bank closes the one it did not go through last: seen in three photos.
+      for (let Y = Y0; Y <= Y1; Y++) for (let X = X0; X <= X1; X++) {
+        const d = Math.hypot(X - x, Y - y), r = d / br;
+        if (r >= 1 && r < 1.8 && Math.abs((X - x) * ux + (Y - y) * uy) < .5 * d) {
+          const z = BANK * (1 - Math.abs(r - 1.4) / .6), i = Y * W + X;
+          if (h[i] < z) h[i] = z;
+        }
+      }
     };
     const move = (px, py) => {
       const x = W / 2 + px * S, y = W / 2 - py * S;
@@ -367,7 +378,7 @@ export const MSG = (() => {
       const dx = x - bx, dy = y - by, d = Math.hypot(dx, dy);
       if (d <= lag) return;
       bx = x - dx / d * lag; by = y - dy / d * lag;
-      press(bx, by);
+      press(bx, by, dx / d, dy / d);
     };
     const feed = (px, py) => {
       const d = bx === null ? 0 : Math.hypot(px - mx, py - my), k = Math.max(1, Math.ceil(d / .008));
@@ -413,5 +424,5 @@ export const MSG = (() => {
   }
   const rowsOf = p => p.map(([x, y]) => [(Math.atan2(y, x) + TAU) % TAU, Math.min(1, Math.hypot(x, y))]);
   const ahead = rows => rowsOf(lead(dens(rows.map(([a, r]) => [Math.cos(a) * r, Math.sin(a) * r]), .006).p, TRAIL));
-  return { ahead, loadFont, clean, path, sketch, sandPicture, liveSand, rowsOf, widestGap, sandCode: () => `const TRAIL=${TRAIL},document={createElement:()=>new OffscreenCanvas(1,1)};${blur}\n${liveSand}` };
+  return { ahead, loadFont, clean, path, sketch, sandPicture, liveSand, rowsOf, widestGap, sandCode: () => `const TRAIL=${TRAIL},BANK=${BANK},document={createElement:()=>new OffscreenCanvas(1,1)};${blur}\n${liveSand}` };
 })();
