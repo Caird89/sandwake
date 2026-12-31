@@ -11,7 +11,8 @@ import { patterns, use, freeNumber, OWN_FROM, OWN_TO, readSettings, writeSetting
 import { SHAPES, drawShape, fromSVG, fromPhoto } from './shapes.js';
 import { MSG } from './letters.js';
 
-const BUILD = '20261231-ring1';
+const MIN_PER = .142;                       // see drawMins
+const BUILD = '20261231-time1';
 const $ = q => document.querySelector(q), $$ = q => [...document.querySelectorAll(q)];
 const sleep = ms => new Promise(ok => setTimeout(ok, ms));
 const count = n => n.toLocaleString();
@@ -1236,6 +1237,14 @@ function showHero() {
 
 // Time left, worked out from how fast the table's own progress is moving.
 let pace = null;
+// Full speed is an eighth of the table's radius a second, a little less round corners. Measured on a real
+// table over a whole drawing, and it fits the finish times of longer ones. Path length in radii times MIN_PER.
+function drawMins(rec) {
+  const g = rec?.geometry; if (!g?.length) return 45;
+  let sum = 0, px = null, py = 0;
+  for (let i = 0; i < g.length; i += 2) { const a = g[i] * Math.PI / 180000, r = g[i + 1] / 100000, x = r * Math.cos(a), y = r * Math.sin(a); if (px !== null) sum += Math.hypot(x - px, y - py); px = x; py = y; }
+  return sum * MIN_PER;
+}
 function timeLeft(s) {
   const p = s.done ?? 0, now = Date.now(), speed = s.speed;
   if (s.motion !== 1) { pace = null; return p > 0 && p < 10000 ? `${Math.round(p / 100)}% drawn` : ''; }
@@ -1278,7 +1287,7 @@ function drawSlots() {
 function slotSheet(slot) {
   const rec = known(slot), here = deck.slots.includes(slot);
   panel(nameOf(slot), box => {
-    remark(box, [`Number ${slot}`, here ? 'on the table' : deck.online ? 'not on the table' : '', rec?.pointCount ? `${count(rec.pointCount)} points` : ''].filter(Boolean).join(', '));
+    remark(box, [`Number ${slot}`, here ? 'on the table' : deck.online ? 'not on the table' : '', rec?.pointCount ? `${count(rec.pointCount)} points` : '', rec?.geometry ? `about ${Math.max(1, Math.round(drawMins(rec)))} min at full speed` : ''].filter(Boolean).join(', '));
     button(box, 'Play', 'primary', () => { shut(); playSlot(slot); }).disabled = !deck.online;
     // The table never sends the path of the patterns it came with, so for those a photo is the picture.
     if (!rec?.geometry) button(box, rec?.thumb ? 'Change photo' : 'Add photo', 'ghost', () => choosePhoto(slot, rec, shut));
@@ -1994,7 +2003,7 @@ function watchFinish(s) {
 // Finished, or skipped? Nearly done when last seen counts, and so does having had
 // enough time since then at the pace it needs even at full speed.
 function ended(was, now) {
-  const rec = shelf.find(q => q.slot === was.slot), full = (rec?.pointCount || 20000) / 230;      // minutes for the whole picture
+  const rec = shelf.find(q => q.slot === was.slot), full = drawMins(rec);
   const gone = (now - was.at) / 60000;
   if (was.p >= 9300 || (gone > 5 && gone >= full * (1 - was.p / 10000) * .8)) addDay(was.slot, now).catch(() => {});
 }
@@ -2447,7 +2456,8 @@ function loadGallery() {
 // ---- my pictures. Personal designs, kept in this browser only: the app's web
 // page is public, so these are added from a file and never uploaded anywhere.
 const mineTx = (mode, fn) => use('pictures', mode, fn);
-const mineAll = () => mineTx('readonly', b => b.getAll()), minePut = it => mineTx('readwrite', b => b.put({ ...it, at: Date.now() }));
+// Times saved before the speed was measured came out nearly double.
+const mineAll = async () => (await mineTx('readonly', b => b.getAll())).map(it => it.timed === 2 || !(it.minutes > 0) ? it : { ...it, minutes: Math.max(1, Math.round(it.minutes * MIN_PER / .27)), timed: 2 }), minePut = it => mineTx('readwrite', b => b.put({ ...it, at: Date.now() }));
 async function renderMine() {
   let items = [];
   try { items = await mineTx('readonly', st => st.getAll()); } catch { /* shown as empty */ }
@@ -2615,11 +2625,11 @@ $('#btnDrawShow').addEventListener('click', async () => {
     const all = lines.flatMap(drawCopies);
     const length = all.reduce((t, p) => t + p.reduce((s, q, i) => i ? s + Math.hypot(q[0] - p[i - 1][0], q[1] - p[i - 1][1]) : 0, 0), 0);
     if (length > 60) { note.textContent = 'That is too much for one drawing. Undo a few lines and try again.'; return; }
-    const { p, T } = MSG.sketch(all), pic = MSG.sandPicture(p, 420), rows = MSG.rowsOf(p), minutes = Math.round(T * .27);
+    const { p, T } = MSG.sketch(all), pic = MSG.sandPicture(p, 420), rows = MSG.rowsOf(p), minutes = Math.round(T * MIN_PER);
     const typed = $('#workName').value.trim(), name = work.source === 'draw' && /^Drawing /.test(typed) ? typed : `Drawing ${new Date().toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}`;
     $('#drawPic').getContext('2d').drawImage(pic, 0, 0);
     $('#drawPic').classList.remove('hidden');
-    drawItem = { id: `draw-${Date.now().toString(36)}`, made: Date.now(), name, minutes, img: pic.toDataURL('image/jpeg', .85),
+    drawItem = { id: `draw-${Date.now().toString(36)}`, made: Date.now(), name, minutes, timed: 2, img: pic.toDataURL('image/jpeg', .85),
       thr: rows.map(([t, r]) => `${t.toFixed(4)} ${r.toFixed(4)}`).join('\n') };
     work.rows = rows; work.sniff = null; work.sourceName = name; work.img = drawItem.img; work.design = `m:${drawItem.id}`;
     $('#workName').value = name;
@@ -2700,10 +2710,10 @@ async function makeMessage() {
     const pic = MSG.sandPicture(p, 420), out = $('#msgPic');
     out.getContext('2d').drawImage(pic, 0, 0);
     out.classList.remove('hidden');
-    const rows = MSG.rowsOf(p), name = text.replace(/\s+/g, ' ').slice(0, 40), minutes = Math.round(T * .27);
+    const rows = MSG.rowsOf(p), name = text.replace(/\s+/g, ' ').slice(0, 40), minutes = Math.round(T * MIN_PER);
     // Same words in the same style replace the earlier copy instead of piling up.
     const key = [...`${Object.values(o).join('|')}|${text}`].reduce((h, c) => (h * 31 + c.codePointAt(0)) >>> 0, 7);
-    msgItem = { id: `msg-${key.toString(36)}`, made: Date.now(), name, minutes, img: pic.toDataURL('image/jpeg', .85),
+    msgItem = { id: `msg-${key.toString(36)}`, made: Date.now(), name, minutes, timed: 2, img: pic.toDataURL('image/jpeg', .85),
       thr: rows.map(([t, r]) => `${t.toFixed(4)} ${r.toFixed(4)}`).join('\n') };
     work.rows = rows; work.sniff = null; work.sourceName = name; work.img = msgItem.img; work.design = `m:${msgItem.id}`;
     $('#workName').value = name;
@@ -3107,7 +3117,7 @@ function build() {
 }
 function showSize() {
   const n = work.points?.length || 0, secs = Math.ceil(n / 40) * .13 + 5;
-  $('#workSize').textContent = n ? `${count(n)} points, about ${secs < 90 ? `${Math.round(secs)} seconds` : `${Math.round(secs / 60)} minutes`} to upload` : '';
+  $('#workSize').textContent = n ? `${count(n)} points, about ${secs < 90 ? `${Math.round(secs)} seconds` : `${Math.round(secs / 60)} minutes`} to upload and ${(m => m < 1.5 ? 'a minute' : `${Math.round(m)} minutes`)(drawMins({ geometry: pack(work.points) }))} to draw at full speed` : '';
 }
 // The sand as it will lie, right way up whatever the settings for the table are.
 let trayNo = 0;
