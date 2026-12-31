@@ -4,12 +4,16 @@
 // of two spare slots, and played the moment the first ends. Lifting the finger draws a
 // line to wherever it lands next, back along grooves it already made where that hides it.
 import { toPoints } from './route.js';
+import { say } from './words.js';
 
 const rest = ms => new Promise(done => setTimeout(done, ms));
 export const SLOTS = [60101, 60102];
 const STEP = .012;          // spacing of points, in table radii
 const LONGEST = 3.0;        // about 25 seconds of drawing per piece
-const SMALLEST = .25;       // not worth an upload below this
+const FIRST = 1.0;          // enough to keep it busy, about 8 seconds, while the next piece goes over
+const SMALLEST = .6;        // a piece has to last longer than sending the next one takes
+const FEWEST = 80;          // the table reads some 40 points ahead: fewer than this and it ends before it begins
+const PATIENCE = 2500;      // with no new line for this long, draw what there is
 const FARBACK = 3;          // how far it may go back along its own line, about 25 seconds
 const NEXT_AT = 6500;       // upload the next piece once this much (of 10000) of the current one is drawn
 
@@ -30,6 +34,7 @@ export class LiveDraw {
       const n = Math.max(1, Math.round(d / STEP));
       for (let k = 1; k <= n; k++) this.pts.push([last[0] + (x - last[0]) * k / n, last[1] + (y - last[1]) * k / n]);
     } else this.pts.push([x, y]);
+    this.last = Date.now();
   }
   // The finger came down somewhere new. Going back along what is drawn leaves no new mark, so
   // go back as far as pays off, then straight across from the nearest place.
@@ -55,7 +60,7 @@ export class LiveDraw {
     // Otherwise the table starts some other picture the moment a piece ends.
     if (d.now?.carryOn !== false) await d.carryOn(false);
     this.on = true; this.closing = false; this.error = null;
-    this.done = this.#run().catch(e => { this.error = e; }).finally(() => { this.on = false; this.tell('end', this.error); });
+    this.done = this.#run().catch(e => { this.error = e; }).then(() => this.#tidy()).finally(() => { this.on = false; this.tell('end', this.error); });
   }
   // Let the table finish what it has, then tidy up.
   async stop() { this.closing = true; await this.done; }
@@ -65,7 +70,11 @@ export class LiveDraw {
     while (to < this.pts.length && len < max) { len += Math.hypot(this.pts[to][0] - this.pts[to - 1][0], this.pts[to][1] - this.pts[to - 1][1]); to++; }
     if (to - from < 2 || len < min) return null;
     this.used = to;
-    return this.pts.slice(from, to);
+    const piece = this.pts.slice(from, to);
+    // Too short for the table: go over the same line again, there and back, until there is enough.
+    for (let back = true, one = piece.slice(); piece.length < FEWEST; back = !back) piece.push(...(back ? one.slice(0, -1).reverse() : one.slice(1)));
+    if (piece.at(-1) !== this.pts[to - 1]) piece.push(...this.pts.slice(from + 1, to));
+    return piece;
   }
   #drawing() { const s = this.deck.now; return this.playing && s?.motion === 1 && s.id === this.playing; }
   async #send(slot, seg) {
@@ -78,28 +87,42 @@ export class LiveDraw {
       await this.deck.store(slot, points);
     }
   }
+  // Ask until it says it is on it. Just after an upload, or a pause, it can let a request go by.
+  async #play(slot) {
+    const d = this.deck;
+    for (let go = 0; go < 8; go++) {
+      const n = d.seen.state;
+      await d.ask(say.draw(slot), `draw ${slot}`);
+      if (await d.until(() => (d.seen.state > n && d.now.id === slot) || !d.online, 2500)) return d.online;
+    }
+    return false;
+  }
   async #run() {
     const d = this.deck;
     for (;;) {
       if (!d.online) throw new Error('The connection dropped.');
       const busy = this.#drawing(), s = d.now;
-      if (busy && s.done < NEXT_AT) { await rest(250); continue; }
-      const seg = this.#take(LONGEST, busy ? SMALLEST : .06) || (this.closing && !busy ? this.#take(LONGEST, 0) : null);
+      if (busy && s.done < NEXT_AT) { await rest(100); continue; }
+      const idle = this.closing || Date.now() - (this.last || 0) > PATIENCE;
+      const seg = this.#take(LONGEST, idle ? .01 : this.playing ? SMALLEST : FIRST);
       if (!seg) {
         if (this.closing && !busy) break;
-        await rest(200); continue;
+        await rest(100); continue;
       }
-      const slot = SLOTS.find(x => x !== this.playing) ?? SLOTS[0];
+      const slot = SLOTS.find(x => x !== this.playing) ?? SLOTS[0], lists = d.seen.slotsAll;
       await this.#send(slot, seg);
-      // Wait for the current piece to end (the table keeps drawing while the upload happens).
+      await d.until(() => d.seen.slotsAll > lists, 1500);       // it tells its whole list first, and does not listen meanwhile
       if (!await d.until(() => !this.#drawing(), 90000)) throw new Error('The table stopped answering.');
-      const ok = await d.draw(slot);
-      if (ok === false || ok === null && !d.online) throw new Error('The table would not start the next piece.');
+      if (!await this.#play(slot)) throw new Error('The table would not start the next piece.');
       this.playing = slot; this.pieces++; this.tell('piece', this.pieces);
     }
     // Finished: wait for the last piece, give the loop setting back, clear the spare slots.
     await d.until(() => !this.#drawing(), 120000);
+  }
+  async #tidy() {
+    const d = this.deck;
+    if (!d.online) return;
     if (this.was !== false) await d.carryOn(true).catch(() => {});
-    for (const slot of SLOTS) if (d.slots.includes(slot)) await d.erase(slot).catch(() => {});
+    for (const slot of SLOTS) if (d.slots.includes(slot) && d.now?.id !== slot) await d.erase(slot).catch(() => {});
   }
 }
