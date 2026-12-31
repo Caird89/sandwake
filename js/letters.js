@@ -6,7 +6,7 @@
 // table (.0415 .0414 .0365 .0362). Steering this far ahead keeps corners square and loops closed.
 const TRAIL = .039;
 // How high a bank it leaves beside it, where 1 is flat sand: also from photos.
-const BANK = .9;
+const BANK = 1.1;
 
 export const MSG = (() => {
   const G = 600, TAU = Math.PI * 2;
@@ -350,7 +350,7 @@ export const MSG = (() => {
   // drawings on a real table (the ball itself is .036).
   function liveSand(W) {
     const S = W / 2 - 6, br = .042 * S, lag = TRAIL * S, h = new Float32Array(W * W).fill(1), rc = Math.ceil(br * 1.8);
-    let bx = null, by = 0, mx = 0, my = 0;
+    let bx = null, by = 0, mx = 0, my = 0, been = [], gone = 0;
     const press = (x, y, ux, uy) => {
       const X0 = Math.max(0, Math.floor(x - rc)), X1 = Math.min(W - 1, Math.ceil(x + rc)), Y0 = Math.max(0, Math.floor(y - rc)), Y1 = Math.min(W - 1, Math.ceil(y + rc));
       let moved = 0, w = 0;
@@ -363,12 +363,19 @@ export const MSG = (() => {
         if (r >= 1 && r < 1.8) { const i = Y * W + X; h[i] = Math.min(2.2, h[i] + moved * (1.8 - r) / w); }
       }
       // Even in a groove already dug, the ball leaves a bank on both sides. Where two lines
-      // meet, that bank closes the one it did not go through last: seen in three photos.
+      // meet, that bank closes the one it did not go through last. It never closes the arm it has just come out of.
+      // Fitted to photos of seven drawings on a real table.
+      const last = been[been.length - 1];
+      gone += last ? Math.hypot(x - last[0], y - last[1]) : 0;
+      been.push([x, y, gone]);
+      const from = [];
+      for (let i = been.length - 1; i >= 0 && from.length < 4; i--) if (gone - been[i][2] >= .625 * br * (from.length + 1)) from.push(been[i]);
+      if (been.length > 4000) been = been.slice(-2000);
       for (let Y = Y0; Y <= Y1; Y++) for (let X = X0; X <= X1; X++) {
         const d = Math.hypot(X - x, Y - y), r = d / br;
-        if (r >= 1 && r < 1.8 && Math.abs((X - x) * ux + (Y - y) * uy) < .5 * d) {
-          const z = BANK * (1 - Math.abs(r - 1.4) / .6), i = Y * W + X;
-          if (h[i] < z) h[i] = z;
+        if (r >= 1 && r < 1.6 && Math.abs((X - x) * ux + (Y - y) * uy) < .3 * d) {
+          const z = BANK * (1 - Math.abs(r - 1.25) / .35), i = Y * W + X;
+          if (h[i] < z && !from.some(q => Math.hypot(X - q[0], Y - q[1]) < br)) h[i] = z;
         }
       }
     };

@@ -336,7 +336,7 @@
           <div class="toggle"><div><b>Swap light and dark</b></div><button class="sw" id="swInvert"></button></div>
         </div>
       </div>
-      <div class="card">
+      <div class="card" id="sendCard">
         <h2>Put it on the table</h2>
         <label class="fld"><span>Name</span><input type="text" id="workName" placeholder="My pattern" maxlength="60"></label>
         <div class="row"><button class="btn primary grow" id="btnUploadStart">Upload and play</button><button class="btn" id="btnUpload">Just upload</button></div>
@@ -347,7 +347,7 @@
         </div>
         <div class="note" style="margin-top:12px">Stay in the app and near the table while it uploads. <span id="workSize"></span></div>
       </div>
-      <details class="adv"><summary>Picture comes out turned or mirrored?</summary>
+      <details class="adv" id="sendTurn"><summary>Picture comes out turned or mirrored?</summary>
         <div class="card">
           <div class="note">The preview shows how it should land. If the table draws it turned or back to front, change these and upload it again.</div>
           <div class="note" style="margin-top:8px">Why is it turned? Every table has a built-in starting direction, the way its arm rests when you plug it in. Pictures are drawn from that direction, so on some tables they all come out turned the same amount (one owner measured 57°). HoMedics' own pictures do it too, so it is the table, not the app. To fix it, physically turn the whole table until pictures look upright. This slider only turns pictures you upload, not the built-in ones.</div>

@@ -12,7 +12,7 @@ import { SHAPES, drawShape, fromSVG, fromPhoto } from './shapes.js';
 import { MSG } from './letters.js';
 
 const MIN_PER = .142;                       // see drawMins
-const BUILD = '20261231-bank1';
+const BUILD = '20261231-live3';
 const $ = q => document.querySelector(q), $$ = q => [...document.querySelectorAll(q)];
 const sleep = ms => new Promise(ok => setTimeout(ok, ms));
 const count = n => n.toLocaleString();
@@ -142,10 +142,11 @@ async function connect({ auto = false } = {}) {
     await deck.readSlots();
     await deck.look();
     // A live drawing that lost the table half way leaves its spare pictures and the loop setting behind.
-    if (settings.liveOn && !liveRun?.on) {
+    const mine = () => liveRun?.on || liveRun?.starting;      // begun since: not a leftover
+    if (settings.liveOn && !mine()) {
       if (settings.liveOn.carryOn) await deck.carryOn(true).catch(() => {});
-      for (const id of SLOTS) if (deck.slots.includes(id) && deck.now?.id !== id) await deck.erase(id).catch(() => {});
-      keep({ liveOn: null });
+      for (const id of SLOTS) if (!mine() && deck.slots.includes(id) && deck.now?.id !== id) await deck.erase(id).catch(() => {});
+      if (!mine()) keep({ liveOn: null });
     }
     drawSlots();
   } catch (e) {
@@ -2405,6 +2406,7 @@ $$('#srcSeg button').forEach(b => b.addEventListener('click', () => {
   $$('#galGrid .tile').forEach(t => t.classList.remove('playing'));
   galPick++;
   work = { source: src, sourceName: '', rows: null, points: null, busy: work.busy };
+  $('#workName').value = '';              // the last thing's name does not belong to this one
   nextSpot();
   for (const id of new Set(Object.values(CARDS))) $(id).classList.toggle('hidden', id !== CARDS[src]);
   $('#tray').classList.toggle('hidden', src === 'message' || src === 'draw');
@@ -3178,7 +3180,7 @@ function sandOf(points, settings, size = 420) {
   return sand.render();
 }
 
-function freeButtons() { showPulse(); for (const id of ['#btnUpload', '#btnUploadStart']) $(id).disabled = !deck.online || work.busy || !work.points?.length; }
+function freeButtons() { showPulse(); for (const id of ['#btnUpload', '#btnUploadStart']) $(id).disabled = !deck.online || work.busy || !work.points?.length; for (const id of ['#sendCard', '#sendTurn']) $(id).classList.toggle('hidden', !work.points?.length && !work.busy); }
 // A free number, worked out again when the table tells what it holds, unless one was chosen by hand.
 let ownSpot = false;
 function nextSpot() { ownSpot = false; const n = freeNumber(deck.slots, shelf.map(q => q.slot)); if (n) $('#workSlot').value = n; return n; }

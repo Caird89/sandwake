@@ -58,7 +58,8 @@ export class LiveDraw {
     if (!d.online || !d.ready) throw new Error('Connect to the table first.');
     this.was = d.now?.carryOn;
     // Otherwise the table starts some other picture the moment a piece ends.
-    if (d.now?.carryOn !== false) await d.carryOn(false);
+    this.starting = true;                    // so nothing takes this for a leftover from last time
+    try { if (d.now?.carryOn !== false) await d.carryOn(false); } finally { this.starting = false; }
     this.on = true; this.closing = false; this.error = null;
     this.done = this.#run().catch(e => { this.error = e; }).then(() => this.#tidy()).finally(() => { this.on = false; this.tell('end', this.error); });
   }
@@ -113,7 +114,7 @@ export class LiveDraw {
       await this.#send(slot, seg);
       await d.until(() => d.seen.slotsAll > lists, 1500);       // it tells its whole list first, and does not listen meanwhile
       if (!await d.until(() => !this.#drawing(), 90000)) throw new Error('The table stopped answering.');
-      if (!await this.#play(slot)) throw new Error('The table would not start the next piece.');
+      if (!await this.#play(slot)) throw new Error(d.online ? 'The table would not start the next piece.' : 'The connection dropped.');
       this.playing = slot; this.pieces++; this.tell('piece', this.pieces);
     }
     // Finished: wait for the last piece, give the loop setting back, clear the spare slots.

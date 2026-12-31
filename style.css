@@ -17,7 +17,7 @@ svg.ic .f{fill:currentColor}
 /* ---- top, middle and bottom of the screen */
 #app{position:relative;max-width:560px;margin-inline:auto}
 header{position:sticky;inset-block-start:0;z-index:20;display:flex;justify-content:space-between;align-items:center;
-  padding:calc(12px + env(safe-area-inset-top,0px)) 16px 10px;background:linear-gradient(var(--glow2) 40%,transparent)}
+  padding:calc(12px + env(safe-area-inset-top,0px)) 16px 10px;background:linear-gradient(var(--glow2) 76%,transparent)}
 .brand b{font-size:17px;font-weight:650;letter-spacing:-.015em}
 .link{display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:0 14px;border:1px solid var(--line2);border-radius:18px;
   background:var(--surface);color:var(--dim);font-size:13px;font-weight:560;white-space:nowrap}
@@ -250,8 +250,10 @@ main{overflow-x:clip}
 #v-table .np{padding:0 0 18px}
 .stage{margin:0}
 .stage .ring{width:min(calc(100vw - 76px),46vh,360px);height:min(calc(100vw - 76px),46vh,360px);margin:26px auto 18px;isolation:isolate}
-.stage .ring::before{content:"";position:absolute;inset:-19%;z-index:-1;border-radius:50%;pointer-events:none;
-  background:radial-gradient(closest-side,rgb(from var(--lamp,transparent) calc(r + 40) calc(g + 40) calc(b + 40)) 84%,transparent 100%);opacity:calc(.1 + .9*var(--lvl,.4));transition:opacity .14s linear}
+/* --g is how far the glow reaches: never past the screen edge or under the controls beside it */
+.stage .ring{--g:min(38px,8.75vh)}
+.stage .ring::before{content:"";position:absolute;inset:calc(-1*var(--g));z-index:-1;border-radius:50%;pointer-events:none;
+  background:radial-gradient(closest-side,rgb(from var(--lamp,transparent) calc(r + 40) calc(g + 40) calc(b + 40)) calc(100% - .58*var(--g)),transparent 100%);opacity:calc(.1 + .9*var(--lvl,.4));transition:opacity .14s linear}
 .stage .ring canvas,.stage .ring img{box-shadow:0 14px 44px rgba(0,0,0,.45)}
 .np .title{font-size:29px;font-weight:660}
 #nowNote:empty{display:none}
@@ -481,9 +483,11 @@ details.adv[open]>summary::after{content:"\2212"}
 .mornpick img{width:64px;height:64px;border-radius:50%;object-fit:cover}.mornpick b{flex:1;font-weight:600}.mornpick span{color:var(--sand);font-size:13.5px}
 /* The colour the light fades to next: the part of the glow nearest the table, melting into the colour now */
 @property --next{syntax:'<color>';inherits:true;initial-value:transparent}
-.stage .ring::after{content:"";position:absolute;inset:-19%;z-index:-1;border-radius:50%;pointer-events:none;
-  background:radial-gradient(closest-side,var(--next) 73%,rgb(from var(--next) r g b / .45) 77%,transparent 83%);opacity:0;transition:opacity 1.2s,--next 1.2s}
+.stage .ring::after{content:"";position:absolute;inset:calc(-1*var(--g));z-index:-1;border-radius:50%;pointer-events:none;
+  background:radial-gradient(closest-side,var(--next) calc(100% - .98*var(--g)),rgb(from var(--next) r g b / .45) calc(100% - .84*var(--g)),transparent calc(100% - .62*var(--g)));opacity:0;transition:opacity 1.2s,--next 1.2s}
 .stage .ring.soon::after{opacity:calc(.08 + .5*var(--lvl,.4))}
 /* The glow reaches behind the name, so the name stays plain white */
 #v-table .titlerow{position:relative;z-index:1}
 #v-table #nowName{color:#fff;background:none;-webkit-text-fill-color:#fff;text-shadow:0 1px 10px #0008}
+@media (min-width:720px){#v-table .stage .ring{--g:calc(min(74vw,45vh,600px)*.19)}}
+@media (min-width:720px) and (orientation:landscape){#v-table .stage .ring{--g:44px}#v-table.active{column-gap:64px}}
