@@ -4,14 +4,14 @@
 
 
 import { say, LIST_ROOM, NAME_ROOM, plainName, rgbOf, hexOf } from './words.js';
-import { readTrack, toPoints, pack, unpack } from './route.js';
+import { readTrack, toPoints, relay, pack, unpack } from './route.js';
 import { LiveDraw } from './live.js';
 import { Deck } from './deck.js';
 import { patterns, use, freeNumber, OWN_FROM, OWN_TO, readSettings, writeSettings, bundle, unbundle, gone, linkedFile, linkFile, matchUp, SHARED } from './keep.js';
 import { SHAPES, drawShape, fromSVG, fromPhoto } from './shapes.js';
 import { MSG } from './letters.js';
 
-const BUILD = '20261230-sand1';
+const BUILD = '20261230-turn1';
 const $ = q => document.querySelector(q), $$ = q => [...document.querySelectorAll(q)];
 const sleep = ms => new Promise(ok => setTimeout(ok, ms));
 const count = n => n.toLocaleString();
@@ -2987,13 +2987,59 @@ press('#btnUp', () => {
       turnIt.textContent = o ? `I will turn the table ${Math.abs(o)}\u00b0 ${o > 0 ? 'counter-clockwise' : 'clockwise'}` : 'It is upright';
       sendIt.classList.toggle('hidden', !o);
     };
-    const set = (deg, words) => { keep({ rotationDeg: deg }); slideTo('#layTurn', '#layTurnVal', degrees, deg); if (work.rows?.length) build(); shut(); hint(words); };
+    const set = (deg, words) => { keep({ rotationDeg: deg }); slideTo('#layTurn', '#layTurnVal', degrees, deg); if (work.rows?.length) build(); shut(); hint(words); showTurn(); };
     const turnIt = button(box, '', 'primary', () => set(0, off() ? 'Turn the whole table by hand. Every picture then comes out upright.' : 'Good, nothing to change'));
     const sendIt = button(box, 'Turn my new pictures instead', 'ghost', () => set(off(), 'Pictures you upload from now on are turned to match'));
     remark(box, 'Turning the table fixes everything, also the pictures it came with. The other way only changes pictures you upload from now on.');
     dial.addEventListener('input', look); look();
   });
 });
+
+// ---- the ones already on the table: send each again, turned the way new ones are now
+const layOf = rec => ({ turn: rec.settings?.rotationDeg ?? 0, mirror: Boolean(rec.settings?.reverseWinding) });
+function toTurn() {
+  const { turn, mirror } = lay();
+  return shelf.filter(q => q.slot >= OWN_FROM && q.geometry && deck.slots.includes(q.slot) && (round180(layOf(q).turn - turn) !== 0 || layOf(q).mirror !== mirror));
+}
+let turnStop = null;
+function showTurn() {
+  if (turnStop) return;
+  const n = deck.online ? toTurn() : [], mins = Math.ceil(n.reduce((t, q) => t + q.geometry.length / 80 * .13 + 6, 0) / 60);
+  $('#turnBox').classList.toggle('hidden', !n.length);
+  $('#turnNote').textContent = n.length ? `${n.length} of your pictures on the table ${n.length === 1 ? 'was' : 'were'} sent before you changed the turn. Sending ${n.length === 1 ? 'it' : 'them'} again takes about ${mins > 90 ? `${(mins / 60).toFixed(1)} hours` : `${mins} minute${mins === 1 ? '' : 's'}`}. Keep Sandwake open and near the table. You can stop and carry on later.` : '';
+}
+press('#btnTurnAll', async () => {
+  if (turnStop) { turnStop.abort(); $('#btnTurnAll').disabled = true; $('#turnNote').textContent = 'Stopping after this one\u2026'; return; }
+  if (!linked() || !idle()) return;
+  const list = toTurn(), { turn, mirror } = lay(), missed = [];
+  if (!list.length) return showTurn();
+  turnStop = new AbortController(); work.busy = true; freeButtons();
+  $('#btnTurnAll').textContent = 'Stop'; $('#turnBar').parentElement.classList.remove('hidden');
+  let lock = null, done = 0; try { lock = await navigator.wakeLock?.request('screen'); } catch { /* the screen may dim */ }
+  try {
+    for (const rec of list) {
+      if (turnStop.signal.aborted) break;
+      $('#turnNote').textContent = `Sending ${rec.name}, ${done + missed.length + 1} of ${list.length}`;
+      const points = relay(unpack(rec.geometry), layOf(rec), { turn, mirror });
+      let sent = false;
+      for (let go = 0; go < 2 && !sent; go++) {
+        if (!deck.online && !await deck.until(() => deck.online && deck.ready, 180000)) throw new Error('The connection dropped. Connect again and press the button to carry on.');
+        try { await deck.put(rec.slot, points, { step: p => { $('#turnBar').style.width = percent((done + missed.length + p.part) / list.length * 100); } }); sent = true; }
+        catch (e) { deck.note('TURN', `${rec.name}: ${e.message}`); if (/drawing that one/.test(e.message)) break; await sleep(2000); }
+      }
+      if (sent) { await patterns.put({ ...rec, geometry: pack(points), settings: { rotationDeg: turn, reverseWinding: mirror } }); done++; }
+      else missed.push(rec.name);
+      await sleep(400);
+    }
+    hint(missed.length ? `${done} turned. Not done: ${missed.slice(0, 3).join(', ')}${missed.length > 3 ? ` and ${missed.length - 3} more` : ''}. Press the button again for those.` : turnStop.signal.aborted ? `${done} turned. Press the button again to carry on.` : done === 1 ? 'That one is turned' : `All ${done} are turned`, missed.length > 0);
+  } finally {
+    turnStop = null; work.busy = false; lock?.release?.().catch(() => {});
+    $('#btnTurnAll').disabled = false; $('#btnTurnAll').textContent = 'Turn the ones on the table'; $('#turnBar').parentElement.classList.add('hidden'); $('#turnBar').style.width = '0';
+    await readShelf(); drawSlots(); freeButtons(); await sleep(1500); showTurn();
+  }
+});
+deck.addEventListener('slots', () => { if (isOpen('settings')) showTurn(); });
+$$('nav button[data-view=settings]').forEach(b => b.addEventListener('click', showTurn));
 
 let buildLater = 0;
 function buildSoon() { clearTimeout(buildLater); buildLater = setTimeout(build, 150); }

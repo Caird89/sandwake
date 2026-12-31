@@ -81,6 +81,14 @@ export const pages = points => {
 export const pack = points => Int32Array.from(points.flat());
 export const unpack = flat => Array.from({ length: flat.length / 2 }, (_, i) => [flat[i * 2], flat[i * 2 + 1]]);
 
+// The same points for another turn or mirror. Exact: nothing is thinned or added.
+export function relay(points, was, now) {
+  return points.map(([a, r]) => {
+    const plain = (was.mirror ? -a : a) - was.turn * 1000, there = plain + now.turn * 1000;
+    return [((Math.round(now.mirror ? -there : there) % TURN) + TURN) % TURN, r];
+  });
+}
+
 // Where each point lies as the sand shows it, with the turn and mirror taken out again when given.
 export function toXY(points, { turn = 0, mirror = false } = {}) {
   const xy = new Float32Array(points.length * 2);
