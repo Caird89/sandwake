@@ -1,6 +1,6 @@
 // Keeps a copy so the app opens without internet. Online it always takes the newest file,
 // so nobody is stuck on an old version. Other apps' copies on this address are left alone.
-const BUILD = '20261231-time2', MINE = 'sandwake-', SHELF = MINE + BUILD;
+const BUILD = '20261231-bend1', MINE = 'sandwake-', SHELF = MINE + BUILD;
 const CORE = ['./', 'style.css', 'app.webmanifest', 'logo.svg', ...['app', 'deck', 'words', 'route', 'shapes', 'letters', 'keep', 'live'].map(n => `js/${n}.js`),
   'fonts/ComicRelief-Bold.ttf', 'sounds/heart-stethoscope.wav', 'sounds/heart-close.wav', 'gallery/index.json'];
 

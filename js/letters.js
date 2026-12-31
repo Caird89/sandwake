@@ -8,7 +8,7 @@ const TRAIL = .039;
 // How high a bank it leaves beside it, where 1 is flat sand: also from photos.
 const BANK = 1.1;
 // How far under a letter its row lies: any closer and the bank of that row buries the flat foot of an L, E or 2.
-const UNDER = .06, FLAT = .125;          // flat feet need the full gap: at .07 the rows still buried a real 2
+const UNDER = .06, FLAT = .12;          // and how far under a flat foot
 
 // How far a drawing is for the motors, in table radii. In and out is slower for them than round, so that
 // part counts extra: fitted to the measured times of ten drawings, all within 6% on a real table.
@@ -334,37 +334,46 @@ export const MSG = (() => {
   // Loose lines in table units, as drawn. Lines that touch become one part.
   const sketch = lines => rake({ items: walks(lines), lift: null, size: 1 });
   function rake({ items, lift, size }) {
-    const rows = [], todo = items.map(w => {
-      const [x, y] = w[0]; let flat = false, a = null;
-      for (const q of w) { if (q[1] > y + .012) a = null; else if (a === null) a = q[0]; else if (Math.abs(q[0] - a) > .1) { flat = true; break; } }
-      return { w, x, y, under: flat ? Math.max(UNDER, Math.min(FLAT, y + .97)) : UNDER };
+    // A flat foot: the rows just under it bend down and pass at FLAT, or their sand buries it (seen on a real 2).
+    // They stay straight where the ball goes in, so it still comes from close by and leaves no mark.
+    const bends = [], rows = [], todo = items.map(w => {
+      const [x, y] = w[0]; let l = x, r = x, a = null, b = null;
+      for (const q of w) {
+        if (q[1] > y + .012) { a = b = null; continue; }
+        a = a === null ? q[0] : Math.min(a, q[0]); b = b === null ? q[0] : Math.max(b, q[0]);
+        if (a <= x + .01 && b >= x - .01) { l = Math.min(l, a); r = Math.max(r, b); }
+      }
+      return { w, x, y, feet: [[l - .03, x - .04], [x + .04, r + .03]].filter(f => f[1] - f[0] > .06) };
     });
-    // Out to the part and back. A flat one is drawn from further off, and the mark that leaves is raked over.
-    const visit = (h, at, v) => {
-      const l = Math.max(h.x - .08, -.97 * Math.sqrt(1 - v * v)), r = Math.min(h.x + .08, .97 * Math.sqrt(1 - v * v));
-      rows.push(at(h.x), ...h.w);
-      if (h.under > .1) rows.push([h.x, v + .042], [l, v + .042], [r, v + .042], [r, v + .021], [l, v + .021], [l, v]);
-      rows.push(at(h.x));
+    const bend = (u, v) => {
+      let y = v;
+      for (const g of bends) if (v > g.y - FLAT && u > g.l - .03 && u < g.r + .03) {
+        const k = Math.max(0, Math.min(1, (u - g.l + .03) / .03, (g.r + .03 - u) / .03)), low = Math.max(g.y - FLAT, -.98 * Math.sqrt(1 - u * u));
+        if (low < v) y = Math.min(y, v + (low - v) * k * k * (3 - 2 * k));
+      }
+      return y;
     };
+    const visit = (h, at) => rows.push(at(h.x), ...h.w, at(h.x));
     for (let i = 0; i < 200; i++) { const a = Math.PI / 2 + TAU * i / 199; rows.push([Math.cos(a), Math.sin(a)]); }
     let dir = 1;
     for (let v = .999; v > -1; v -= .021) {
       const w = Math.sqrt(Math.max(1 - v * v, 1e-6)), here = [];
-      const at = u => lift ? inside(u, v + lift(u, v) * Math.sqrt(Math.max(0, Math.min(1, (1 - Math.abs(u) / w) / .04)))) : [u, v];
-      for (let i = todo.length; i--;) if (todo[i].y - todo[i].under >= v) here.push(...todo.splice(i, 1));
+      const at = u => lift ? inside(u, v + lift(u, v) * Math.sqrt(Math.max(0, Math.min(1, (1 - Math.abs(u) / w) / .04)))) : [u, bend(u, v)];
+      for (let i = todo.length; i--;) if (todo[i].y - UNDER >= v) { const [h] = todo.splice(i, 1); here.push(h); for (const [l, r] of h.feet) bends.push({ l, r, y: h.y }); }
       here.sort((a, b) => (a.x - b.x) * dir);
       const n = Math.max(16, Math.round(w * 300));
       let k = 0;
       for (let i = 0; i < n; i++) {
         const u = dir * (-w + 2 * w * i / (n - 1));
-        for (; k < here.length && (here[k].x - u) * dir <= 0; k++) visit(here[k], at, v);
+        for (; k < here.length && (here[k].x - u) * dir <= 0; k++) visit(here[k], at);
         rows.push(at(u));
       }
-      for (; k < here.length; k++) visit(here[k], at, v);
+      for (; k < here.length; k++) visit(here[k], at);
       dir = -dir;
     }
     let p = rows;
-    if (widestGap(p) > .032) {           // a plain sweep first, so nothing old is left
+    if (lift && widestGap(p) > .032) {   // plain rows leave no gap, only a sliver where they bend round a foot
+                // a plain sweep first, so nothing old is left
       const n = Math.floor(1 / .034), pre = [];
       for (let i = 0, N = n * 170; i < N; i++) { const f = i / (N - 1), a = f * n * TAU + Math.PI / 2; pre.push([f * Math.cos(a), f * Math.sin(a)]); }
       p = pre.concat(rows);
