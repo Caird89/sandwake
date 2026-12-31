@@ -2,6 +2,10 @@
 // Raking runs top to bottom, and each letter is drawn from the row just under
 // it, so the rows that follow hide every move between letters. The ball trails the magnet and its groove is wide, so the path is
 // aimed ahead of the ball and the preview simulates both.
+// How far the ball trails the magnet, in table radii: fitted to photos of four drawings on a real
+// table (.0415 .0414 .0365 .0362). Steering this far ahead keeps corners square and loops closed.
+const TRAIL = .039;
+
 export const MSG = (() => {
   const G = 600, TAU = Math.PI * 2;
   let font = null;
@@ -333,7 +337,7 @@ export const MSG = (() => {
       for (let i = 0, N = n * 170; i < N; i++) { const f = i / (N - 1), a = f * n * TAU + Math.PI / 2; pre.push([f * Math.cos(a), f * Math.sin(a)]); }
       p = pre.concat(rows);
     }
-    p = lead(dens(p, .006).p, .030);
+    p = lead(dens(p, .006).p, TRAIL);
     const T = dens(p, .1).T;
     p = dens(p, Math.max(.0145, T / 23350)).p;
     return { p, T, size };
@@ -343,7 +347,7 @@ export const MSG = (() => {
   // and piles the sand either side. Groove and trail were fitted to photos of two
   // drawings on a real table (the ball itself is .036).
   function liveSand(W) {
-    const S = W / 2 - 6, br = .042 * S, lag = .043 * S, h = new Float32Array(W * W).fill(1), rc = Math.ceil(br * 1.8);
+    const S = W / 2 - 6, br = .042 * S, lag = TRAIL * S, h = new Float32Array(W * W).fill(1), rc = Math.ceil(br * 1.8);
     let bx = null, by = 0, mx = 0, my = 0;
     const press = (x, y) => {
       const X0 = Math.max(0, Math.floor(x - rc)), X1 = Math.min(W - 1, Math.ceil(x + rc)), Y0 = Math.max(0, Math.floor(y - rc)), Y1 = Math.min(W - 1, Math.ceil(y + rc));
@@ -408,5 +412,6 @@ export const MSG = (() => {
     return sand.render();
   }
   const rowsOf = p => p.map(([x, y]) => [(Math.atan2(y, x) + TAU) % TAU, Math.min(1, Math.hypot(x, y))]);
-  return { loadFont, clean, path, sketch, sandPicture, liveSand, rowsOf, widestGap, sandCode: () => `const document={createElement:()=>new OffscreenCanvas(1,1)};${blur}\n${liveSand}` };
+  const ahead = rows => rowsOf(lead(dens(rows.map(([a, r]) => [Math.cos(a) * r, Math.sin(a) * r]), .006).p, TRAIL));
+  return { ahead, loadFont, clean, path, sketch, sandPicture, liveSand, rowsOf, widestGap, sandCode: () => `const TRAIL=${TRAIL},document={createElement:()=>new OffscreenCanvas(1,1)};${blur}\n${liveSand}` };
 })();

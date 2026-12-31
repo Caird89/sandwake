@@ -12,7 +12,7 @@ import { SHAPES, drawShape, fromSVG, fromPhoto } from './shapes.js';
 import { MSG } from './letters.js';
 
 const MIN_PER = .142;                       // see drawMins
-const BUILD = '20261231-diary1';
+const BUILD = '20261231-sharp1';
 const $ = q => document.querySelector(q), $$ = q => [...document.querySelectorAll(q)];
 const sleep = ms => new Promise(ok => setTimeout(ok, ms));
 const count = n => n.toLocaleString();
@@ -2995,7 +2995,7 @@ async function openFile(file, again = false) {
   try {
     let rows, laid = null;
     if (src === 'image') { lastPhoto = file; rows = await fromPhoto(file, { lines: +$('#imgTurns').value, depth: +$('#imgAmp').value / 100, flip: $('#swInvert').classList.contains('on') }); }
-    else if (src === 'svg') rows = fromSVG(await file.text());
+    else if (src === 'svg') rows = MSG.ahead(fromSVG(await file.text()));
     else { const t = readTrack(await file.text()); if (!t.rows.length) throw new Error('There is no pattern in that file'); if (t.ready) laid = { points: t.rows, was: { turn: 0, mirror: false } }; else rows = t.rows; }
     if (mine !== galPick) return;                  // something else was chosen meanwhile
     Object.assign(work, { rows: rows || null, points: null, laid, sourceName: file.name });
