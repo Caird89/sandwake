@@ -7,6 +7,8 @@
 const TRAIL = .039;
 // How high a bank it leaves beside it, where 1 is flat sand: also from photos.
 const BANK = 1.1;
+// How far under a letter its row lies: any closer and the bank of that row buries the flat foot of an L, E or 2.
+const UNDER = .06;
 
 export const MSG = (() => {
   const G = 600, TAU = Math.PI * 2;
@@ -155,15 +157,16 @@ export const MSG = (() => {
     return { chars, w: chars.reduce((s, c) => s + c.w, 0) + TRACK * (chars.length - 1) + (look === 'slant' ? .2 : 0), up: Math.max(.62, ...ys), down: Math.max(0, -Math.min(0, ...ys)) };
   }
   // Biggest size at which every line's corners stay inside the circle.
-  function fit(lines) {
-    const ms = lines.map(fine ? measureFont : measure), GAP = fine ? .20 : .36;
+  // `k` makes the letters taller without making them wider.
+  function fit(lines, k = 1) {
+    const ms = lines.map(fine ? measureFont : measure).map(m => ({ ...m, up: m.up * k, down: m.down * k })), GAP = fine ? .20 : .36;
     const tall = ms.reduce((s, m) => s + m.up + m.down, 0) + GAP * (ms.length - 1);
     let y = tall / 2, size = Infinity;
     for (const m of ms) {
       m.top = y; m.base = y - m.up; m.bot = m.base - m.down; y = m.bot - GAP;
       size = Math.min(size, ((fine ? .90 : .85) - edge) / Math.hypot(m.w / 2, Math.max(Math.abs(m.top), Math.abs(m.bot))));
     }
-    return { ms, size: Math.min(size, fine ? .62 : .70) };
+    return { ms, k, lines, size: Math.min(size, fine ? .62 : .70) };
   }
   function layout(text) {
     const typed = text.split('\n').map(l => l.trim().replace(/\s+/g, ' ')).filter(Boolean);
@@ -179,6 +182,15 @@ export const MSG = (() => {
       if (!best || f.size > best.size) best = f;
     }
     return best;
+  }
+  // A long word makes every letter small. Where there is height to spare, use it: the letters get
+  // taller, so the bars of an E or B lie far enough apart to stay open. One shape still has to fit.
+  function stretch(f, soft, wants) {
+    for (let k = 1.6; !fine && k > 1.05; k -= .1) {
+      const g = fit(f.lines, k);
+      if (g.size >= f.size * .95 && g.size * k <= .46 && (!wants || hearts(g, soft).some(h => h.g >= .11))) return g;
+    }
+    return f;
   }
   function shapeLine(kind, x, y, g) {    // table units
     const o = [];
@@ -274,7 +286,7 @@ export const MSG = (() => {
   // Bold shapes are items: closed walks entered from the row under them. Fine
   // shapes are a height map that lifts the rows. Letters and hearts choose freely.
   function compose(text, { shape, shapeStyle, border }) {
-    const f = layout(text), items = [], soft = shapeStyle === 'fine';
+    const items = [], soft = shapeStyle === 'fine', f = stretch(layout(text), soft, shape !== 'none');
     let hs = [], lifted = false;
     if (shape !== 'none') for (let i = 0; i < 6 && !(hs = hearts(f, soft)).length; i++) f.size *= .94;
     cx.setTransform(1, 0, 0, 1, 0, 0);
@@ -285,7 +297,7 @@ export const MSG = (() => {
       let x = -m.w / 2;
       for (const { c, w } of m.chars) {
         if (fine) { cx.fillText(c, (x * f.size + 1) * G / 2, (1 - m.base * f.size) * G / 2); lifted = true; }
-        else if (c !== ' ') items.push(...walks(strokes(c).map(s => s.map(([a, b]) => [(x + a + (look === 'slant' ? .2 * b : 0)) * f.size, (m.base + b) * f.size]))));
+        else if (c !== ' ') items.push(...walks(strokes(c).map(s => s.map(([a, b]) => [(x + a + (look === 'slant' ? .2 * b : 0)) * f.size, (m.base + b * f.k) * f.size]))));
         x += w + (fine ? FTRACK : TRACK);
       }
     }
@@ -321,7 +333,7 @@ export const MSG = (() => {
     for (let v = .999; v > -1; v -= .021) {
       const w = Math.sqrt(Math.max(1 - v * v, 1e-6)), here = [];
       const at = u => lift ? inside(u, v + lift(u, v) * Math.sqrt(Math.max(0, Math.min(1, (1 - Math.abs(u) / w) / .04)))) : [u, v];
-      for (let i = todo.length; i--;) if (todo[i].y - .03 >= v) here.push(...todo.splice(i, 1));
+      for (let i = todo.length; i--;) if (todo[i].y - UNDER >= v) here.push(...todo.splice(i, 1));
       here.sort((a, b) => (a.x - b.x) * dir);
       const n = Math.max(16, Math.round(w * 300));
       let k = 0;
