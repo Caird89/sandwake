@@ -40,7 +40,7 @@ export function writeSettings(all) { try { localStorage.setItem(SETTINGS, JSON.s
 
 // ---- backup. Everything in one file. Files from the earlier app hold the same things.
 const KINDS = ['sandwake-backup', 'drift-studio-library'];
-const PASSING = ['eve', 'drawing', 'run', 'calm', 'morn', 'gone', 'sharedAt', 'lastShare', 'lastSpeed', 'lastBrightness', 'liveOn', 'turnMid', 'lastTurn', 'inkAfter'];   // how things stand right now, not something to bring back
+const PASSING = ['eve', 'drawing', 'run', 'calm', 'morn', 'gone', 'sharedAt', 'lastShare', 'lastSpeed', 'lastBrightness', 'liveOn', 'turnMid', 'lastTurn', 'inkAfter', 'shareBase'];   // how things stand right now, not something to bring back
 const aPicture = v => typeof v === 'string' && /^(data:image\/(jpeg|webp|png);base64,|\.\/gallery\/)/.test(v);
 export async function bundle() {
   const settings = readSettings();
@@ -93,10 +93,21 @@ export async function matchUp(file, { favs, isPicture, isDay }) {
     pictures: await pair('pictures', 'm', p => p.id, p => p.at || p.made || 1, isPicture),
     diary: await pair('diary', 'd', d => d.id, d => d.at || d.id, isDay) };
   const mine = settings.sharedAt || 0, theirs = far.sharedAt || 0, newer = theirs > mine && far.settings;
-  const kept = Object.fromEntries(SHARED.filter(k => settings[k] !== undefined).map(k => [k, settings[k]]));
-  next.settings = newer ? far.settings : kept; next.sharedAt = Math.max(mine, theirs);
+  // Favourites, playlist names and the table's name are matched one by one against how both were last time,
+  // so what was added on either side stays and only what someone took away goes.
+  const base = settings.shareBase || {}, away = far.settings || {}, both = {};
+  const heard = new Set(list(base.hearts)), h1 = list(settings.hearts), h2 = list(away.hearts);
+  both.hearts = [...new Set([...h1, ...h2])].filter(x => first || (h1.includes(x) && h2.includes(x)) || !heard.has(x));
+  const one = (was, here, there) => { const a = JSON.stringify(here), b = JSON.stringify(there), w = JSON.stringify(was); return first || a === b || b === w ? here : a === w ? there : newer ? there ?? here : here ?? there; };
+  for (const k of ['listNames', 'listOrder']) both[k] = Object.fromEntries([...new Set([...Object.keys(settings[k] || {}), ...Object.keys(away[k] || {})])].map(n => [n, one(base[k]?.[n], settings[k]?.[n], away[k]?.[n])]).filter(([, v]) => v !== undefined && v !== null));
+  both.tableName = one(base.tableName, settings.tableName, away.tableName);
+  next.settings = both; next.sharedAt = Math.max(mine, theirs);
+  const sorted = o => JSON.stringify([[...list(o.hearts)].sort(), Object.entries(o.listNames || {}).sort(), Object.entries(o.listOrder || {}).filter(([, v]) => v).sort(), o.tableName || '']);
+  const sendOut = sorted(both) !== sorted(away);
+  if (!first && sorted(both) !== sorted(settings)) count.in++;
   next.colours = newer && far.colours ? far.colours : favs;
-  if (newer) for (const k of SHARED) if (far.settings[k] !== undefined) settings[k] = far.settings[k];
+  for (const k of SHARED) if (both[k] !== undefined) settings[k] = both[k];
+  settings.shareBase = both;
   // How the table is turned goes by its own time: a heart tapped on one must not undo the turn set on the other.
   const lay = o => ({ rotationDeg: o.rotationDeg, reverseWinding: o.reverseWinding, layAt: o.layAt });
   if ((far.lay?.layAt || 0) > (settings.layAt || 0) && Number.isFinite(far.lay.rotationDeg)) Object.assign(settings, lay(far.lay), { reverseWinding: Boolean(far.lay.reverseWinding) });
@@ -104,6 +115,6 @@ export async function matchUp(file, { favs, isPicture, isDay }) {
   if (settings.layAt) next.lay = lay(settings);
   settings.gone = dead; settings.sharedAt = next.sharedAt;
   writeSettings(settings);
-  if (first || layNew || count.out || mine > theirs || count.in && Object.keys(dead).length !== Object.keys(far.gone || {}).length) { const w = await file.createWritable(); await w.write(JSON.stringify(next)); await w.close(); }
+  if (first || layNew || sendOut || count.out || mine > theirs || count.in && Object.keys(dead).length !== Object.keys(far.gone || {}).length) { const w = await file.createWritable(); await w.write(JSON.stringify(next)); await w.close(); }
   return { ...count, colours: newer && far.colours?.every(c => c === null || /^#[0-9a-f]{6}$/i.test(c)) ? far.colours : null };
 }

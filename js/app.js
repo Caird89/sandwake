@@ -12,7 +12,7 @@ import { SHAPES, drawShape, fromSVG, fromPhoto } from './shapes.js';
 import { MSG } from './letters.js';
 
 const MIN_PER = .142;                       // see drawMins
-const BUILD = '20261231-sharp1';
+const BUILD = '20261231-solid1';
 const $ = q => document.querySelector(q), $$ = q => [...document.querySelectorAll(q)];
 const sleep = ms => new Promise(ok => setTimeout(ok, ms));
 const count = n => n.toLocaleString();
@@ -68,6 +68,7 @@ function panel(title, fillIn) {
   $('#panelTitle').textContent = title;
   $('#panelBox').replaceChildren();
   fillIn($('#panelBox'));
+  named($('#panelBox'));
   $('#panel').classList.add('open');
 }
 let panelGone = null;                              // told when a question is closed without an answer
@@ -82,6 +83,21 @@ const sure = (title, words, yes) => new Promise(answer => {
 });
 
 const flip = (el, on) => el.classList.toggle('on', Boolean(on));
+// Names and states for screen readers. The words are already beside each switch and slider.
+const stateOf = new MutationObserver(all => { for (const { target: b } of all) b.setAttribute('aria-checked', b.classList.contains('on')); });
+function named(root) {
+  for (const b of root.querySelectorAll('.sw:not([role])')) {
+    b.setAttribute('role', 'switch'); b.setAttribute('aria-checked', b.classList.contains('on'));
+    b.setAttribute('aria-label', b.parentElement.querySelector('b')?.textContent || b.title || 'Switch');
+    stateOf.observe(b, { attributes: true, attributeFilter: ['class'] });
+  }
+  for (const i of root.querySelectorAll('input:not([type=file]):not([aria-label]), textarea:not([aria-label]), select:not([aria-label])')) {
+    if (i.closest('label')) continue;
+    const words = i.closest('.sl')?.querySelector('b')?.textContent || i.placeholder || i.previousElementSibling?.textContent;
+    if (words) i.setAttribute('aria-label', words.trim());
+  }
+}
+queueMicrotask(() => named(document));
 function onFlip(el, first, run) { flip(el, first); el.addEventListener('click', () => { const on = el.classList.toggle('on'); run(on); }); }
 // Shows the number at once and acts when the finger rests.
 function onSlide(id, says, words, run) {
@@ -466,6 +482,9 @@ press('#btnNext', async () => {
 press('#btnPrevSlot', async () => {
   if (settings.run) return runTo(nextOf(settings.run, -1));
   if (!deck.slots.length) return;
+  // In a playlist: the one before it in that list. The table cannot start a list half way, so it ends there.
+  const list = deck.now?.list && deck.lists.find(l => l.name === deck.now.list)?.ids.filter(id => deck.slots.includes(id));
+  if (list?.includes(deck.now.id)) { const from = listTitle(deck.now.list); await playSlot(list.at(list.indexOf(deck.now.id) - 1)); hint(`Back one picture. Tap Play on \u201c${from}\u201d to go on with the playlist.`); return; }
   await playSlot(deck.slots.at(deck.slots.indexOf(deck.now?.id) - 1), false);      // before the first comes the last
 });
 
@@ -498,7 +517,8 @@ const PRESETS = ['#c4509a', '#f09a48', '#7a3aa8', '#70d0e0', '#5848c0', '#78a8f0
 const FAV_KEY = 'sandwake-colours';
 let favs = [null, null, null];
 try { favs = JSON.parse(localStorage.getItem(FAV_KEY)) || favs; } catch {}
-let picked = '#ffffff';
+let chosenInk = null;                 // until one is chosen here, it is the colour the table shows
+const inkNow = () => chosenInk ??= deck.now?.rgb ? hexOf([deck.now.rgb.r, deck.now.rgb.g, deck.now.rgb.b]) : '#ffffff';
 let marker = null;
 let colourBusy = false, colourNext = null;
 
@@ -514,7 +534,7 @@ function balanced(hex) {
 // Only the newest choice is sent; taps made while one is in flight replace it.
 async function sendColour() {
   if (!linked()) return;
-  colourNext = balanced(picked).map(Math.round);
+  colourNext = balanced(inkNow()).map(Math.round);
   if (colourBusy) return;
   colourBusy = true;
   while (colourNext) {
@@ -564,7 +584,7 @@ function touchWheel(e) {
   let dy = (e.clientY - box.top) * SIZE / box.height - R;
   const d = Math.hypot(dx, dy);
   if (d > R) { dx *= R / d; dy *= R / d; }
-  picked = hexOf(wheelRgb(dx, dy));
+  chosenInk = hexOf(wheelRgb(dx, dy));
   marker = [R + dx, R + dy];
   drawWheel();
   $$('.fav').forEach(f => f.classList.remove('on'));
@@ -585,10 +605,10 @@ function renderFavs() {
     if (hex) b.style.background = hex; else b.textContent = '+';
     b.title = hex || 'Save the current colour';
     b.addEventListener('click', () => {
-      if (!hex) { favs[slot] = picked; saveFavs(); renderFavs(); return; }
+      if (!hex) { favs[slot] = inkNow(); saveFavs(); renderFavs(); return; }
       $$('.fav').forEach(f => f.classList.remove('on'));
       b.classList.add('on');
-      picked = hex; marker = null; drawWheel();
+      chosenInk = hex; marker = null; drawWheel();
       sendColour();
     });
     // Press and hold one of your own colours to clear it.
@@ -600,11 +620,10 @@ function renderFavs() {
 }
 renderFavs();
 
-$('#wb').addEventListener('input', () => {
-  const v = Number($('#wb').value);
-  $('#wbVal').textContent = v === 0 ? 'neutral' : `${Math.abs(v)}% ${v > 0 ? 'warm' : 'cool'}`;
-});
-$('#wb').addEventListener('change', sendColour);
+const wbSays = () => { const v = Number($('#wb').value); $('#wbVal').textContent = v === 0 ? 'neutral' : `${Math.abs(v)}% ${v > 0 ? 'warm' : 'cool'}`; };
+$('#wb').value = settings.wb ?? 0; wbSays();
+$('#wb').addEventListener('input', wbSays);
+$('#wb').addEventListener('change', () => { keep({ wb: Number($('#wb').value) }); sendColour(); });
 
 // Seconds per colour, 5 to 150 like the HoMedics app; the table refuses less than 5.
 const fmtShift = v => v < 60 ? `${v} sec` : `${Math.floor(v / 60)} min${v % 60 ? ` ${v % 60} sec` : ''}`;
@@ -647,6 +666,7 @@ async function applyFade() {
 }
 let fadeTimer = null;
 function fadeChanged() {
+  if (!fadeOf().length && settings.stockPalette) { clearTimeout(fadeTimer); $('#btnFadeReset').click(); return; }      // none left: the table's own again
   showFade();
   clearTimeout(fadeTimer);
   fadeTimer = setTimeout(async () => {
@@ -655,7 +675,7 @@ function fadeChanged() {
   }, 900);
 }
 $('#btnFadeAdd').addEventListener('click', async () => {
-  const hex = hexOf(balanced(picked)), list = fadeOf();
+  const hex = hexOf(balanced(inkNow())), list = fadeOf();
   if (list.length >= 8) { hint('Eight colours is the most', true); return; }
   if (list.includes(hex)) { hint('That one is already there'); return; }
   keep({ fade: [...list, hex] });
@@ -721,7 +741,7 @@ function tick(ms, strict = true) {
   });
 }
 function keepAwake(on) {
-  if (settings.eve?.on || settings.run || mornSoon()) on = true;
+  if (settings.eve?.on || settings.run || settings.buzz || mornSoon()) on = true;
   else if (settings.back === false) on = false;
   if (!on) { try { hum?.stop(); } catch { /* not started */ } hum = null; return; }
   openAudio();
@@ -1125,7 +1145,7 @@ function playBeat(at) {
 }
 const hushBeat = () => { for (const { src } of beatSounds) try { src.stop(); } catch { /* finished */ } beatSounds = []; };
 // A browser only allows sound after a touch, so wake it on the first one.
-document.addEventListener('pointerup', () => { if ((settings.eve?.on || settings.run) && !(audio?.state === 'running' && hum)) keepAwake(true); if (!settings.pulse || (audio?.state === 'running' && hum)) return; if (settings.back !== false) keepAwake(true); else if (settings.pulse === 'heart' && settings.thump !== false) openAudio(); });
+document.addEventListener('pointerup', () => { if ((settings.eve?.on || settings.run || settings.buzz) && !(audio?.state === 'running' && hum)) keepAwake(true); if (!settings.pulse || (audio?.state === 'running' && hum)) return; if (settings.back !== false) keepAwake(true); else if (settings.pulse === 'heart' && settings.thump !== false) openAudio(); });
 async function playSound(kind) {
   const mine = ++soundSeq;
   if (voice) {                              // fade the old one out rather than cutting it
@@ -1159,6 +1179,8 @@ $('#btnSound').addEventListener('click', () => panel('Sounds', body => {
     body.appendChild(b);
   });
 }));
+$('#vol').value = settings.vol ?? 50; $('#volVal').textContent = `${$('#vol').value}%`;
+$('#vol').addEventListener('change', () => keep({ vol: Number($('#vol').value) }));
 $('#vol').addEventListener('input', () => {
   $('#volVal').textContent = `${$('#vol').value}%`;
   if (master) master.gain.value = volume();
@@ -1298,6 +1320,9 @@ function slotSheet(slot) {
       work = { source: 'library', sourceName: rec.name, rows: null, points: null, laid: { points: unpack(rec.geometry), was: layOf(rec) }, busy: work.busy };
       $('#workName').value = rec.name; $('#workSlot').value = slot; ownSpot = true;
       go('studio'); $('#v-studio').classList.remove('home');
+      $$('#srcSeg button').forEach(x => flip(x, false));
+      for (const id of new Set(Object.values(CARDS))) $(id).classList.add('hidden');
+      $('#tray').classList.remove('hidden');
       build();
     });
     button(box, 'Delete from table', 'danger', () => { shut(); eraseSlot(slot); }).disabled = !here || !deck.online || work.busy;
@@ -1330,6 +1355,9 @@ async function eraseSlot(slot) {
     const done = await deck.erase(slot);
     if (done === false) throw new Error(`${name} is still on the table. Try again in a moment.`);
     if (slot >= OWN_FROM) { await patterns.drop(slot); gone(settings, `p:${slot}`); keep({}); await readShelf(); }
+    // The number will be used again: nothing of this one may stick to the next.
+    if (hearts.delete(`s:${slot}`)) keep({ hearts: [...hearts] });
+    if (settings.took?.[slot]) { const { [slot]: _, ...took } = settings.took; keep({ took }); }
     if (settings.lastSlot === slot) keep({ lastSlot: 0 });
     renderMine();
     hint(done ? `${name} is deleted` : 'Asked the table to delete it, but it did not answer. Tap Refresh to check.');
@@ -1358,8 +1386,9 @@ function choosePhoto(slot, rec, done) {
       if (done) done();
       hint('Photo saved');
       // The same photo goes in the diary, on the day this was last drawn.
-      if (!deck.now?.id && settings.lastSlot === slot) await addDay(slot).catch(() => {});
-      const day = (await allDays()).find(d => d.slot === slot && Date.now() - d.id < 36 * 3600000);
+      const lately = async () => (await allDays()).find(d => d.slot === slot && Date.now() - d.id < 36 * 3600000);
+      let day = await lately();
+      if (!day && !deck.now?.id && settings.lastSlot === slot) { await addDay(slot).catch(() => {}); day = await lately(); }
       if (day) { day.photo = await readPhoto(file); await diaryTx('readwrite', st => st.put({ ...day, at: Date.now() })); showDiary(); }
     } catch (e) { hint('Could not read that photo', true); }
   });
@@ -1429,7 +1458,8 @@ press('#btnFixPlayback', async () => {
 
 
 // The table only takes short plain names, so the name as typed is kept here.
-const listTitle = name => settings.listNames?.[name] || name.replace(/_/g, ' ');
+const EVE_LIST = 'sw_evening', TAKEN = [EVE_LIST, 'working_list'];       // lists the app makes for itself
+const listTitle = name => name === EVE_LIST ? 'Evening pictures' : settings.listNames?.[name] || name.replace(/_/g, ' ');
 // The table's own patterns come with thin line drawings. This works each one out in
 // sand, once, in the background, so they match everything else. A photo you added
 // always wins.
@@ -1488,7 +1518,7 @@ function renderLists() {
     row.querySelector('.fan').append(...ids.slice(0, 3).map(slotPicture));
     tint(row.firstElementChild, names.indexOf(name) + 3);
     const [playBtn, mixBtn, editBtn, delBtn] = row.querySelectorAll('.act button');
-    const own = settings.listOrder?.[name] || ids;      // the order it was made in
+    const kept = settings.listOrder?.[name], alike = kept && [...kept].sort().join() === [...ids].sort().join(), own = alike ? kept : ids;      // the order it was made in, while it holds the same pictures
     playBtn.addEventListener('click', () => playList(name, own));
     mixBtn.addEventListener('click', () => {
       const mix = [...own];
@@ -1497,6 +1527,7 @@ function renderLists() {
     });
     editBtn.addEventListener('click', () => openPicker({ name, picks: own.map(i => `s:${i}`) }));
     delBtn.addEventListener('click', async () => {
+      if (deck.now?.id && deck.now.list === name) { hint('That playlist is playing. Play something else first, then delete it.', true); return; }
       if (!await sure('Delete playlist', `Delete “${listTitle(name)}”? The pictures themselves stay on the table.`, 'Delete')) return;
       try {
         await deck.dropList(name);
@@ -1595,7 +1626,7 @@ async function runLoop() {
 // ---- Random next with a wait, or from the favourites only. The table's own random goes
 // straight on and picks from everything, so for these Sandwake does the picking. Every
 // picture gets its turn before one comes round again.
-const mixPool = () => deck.slots.filter(id => !onlyHearts() || hearts.has(`s:${id}`));
+const mixPool = () => deck.slots.filter(id => !onlyHearts() || hearts.has(`s:${id}`) || hearts.has(known(id)?.design));
 function mixUp(first) {
   const mix = mixPool().filter(id => id !== first);
   for (let i = mix.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [mix[i], mix[j]] = [mix[j], mix[i]]; }
@@ -1653,6 +1684,10 @@ async function playList(name, order = null, own = null) {
   stopRun();
   try {
     const now = (deck.lists || []).find(l => l.name === name)?.ids || [];
+    // Never one that is gone: reaching it would raise a fault that lasts until the plug is pulled.
+    const here = (order || now).filter(id => deck.slots.includes(id));
+    if (deck.slots.length && !here.length) { hint('None of its pictures are on the table any more', true); return; }
+    if (deck.slots.length && here.length < (order || now).length) order = here;
     if (order && order.join() !== now.join()) {
       if (own) keep({ listOrder: { ...settings.listOrder, [name]: own } });
       await deck.saveList(name, order);
@@ -1801,7 +1836,7 @@ $('#btnPickSave').addEventListener('click', async () => {
     if (!name) {
       const base = plainName(title);
       name = base;
-      for (let n = 2; deck.names.includes(name); n++) name = `${base.slice(0, NAME_ROOM - 3)}_${n}`;
+      for (let n = 2; deck.names.includes(name) || TAKEN.includes(name); n++) name = `${base.slice(0, NAME_ROOM - 3)}_${n}`;
     }
     await deck.saveList(name, keys.map(k => items.get(k).slot));
     keep({ listNames: { ...settings.listNames, [name]: title }, listOrder: { ...settings.listOrder, [name]: undefined } });
@@ -1994,7 +2029,7 @@ function watchFinish(s) {
   if (SLOTS.includes(s.id)) return;
   const was = seenNow || settings.drawing, p = s.done ?? 0, now = Date.now();
   if (s.motion === 1 && s.id) {
-    if (was && was.slot !== s.id) ended(was, now);
+    if (was && was.slot !== s.id) { ended(was, now); if (seenNow && was.p >= 9300) buzz(was.slot); }      // straight on to the next
     if (was?.slot === s.id && p < was.p - 2000) ended(was, now);        // the same one, started over
     seenNow = { slot: s.id, p, at: now };
     if (!was || was.slot !== s.id || now - seenSave > 20000 || p < was.p) { seenSave = now; keep({ drawing: seenNow }); }
@@ -2065,7 +2100,7 @@ function daySheet(d) {
     $('#dyNote').addEventListener('change', e => save({ note: e.target.value.trim() }));
     $('#dyPhoto').textContent = d.photo ? 'Change the photo' : 'Add a photo';
     $('#dyPhoto').addEventListener('click', () => { shut(); pickDayPhoto(d.id); });
-    if (d.slot && deck.online && deck.slots.includes(d.slot)) { $('#dyPlay').classList.remove('hidden'); $('#dyPlay').addEventListener('click', () => { shut(); playSlot(d.slot); go('table'); }); }
+    if (d.slot && deck.online && deck.slots.includes(d.slot) && (d.slot < OWN_FROM || nameOf(d.slot) === d.name)) { $('#dyPlay').classList.remove('hidden'); $('#dyPlay').addEventListener('click', () => { shut(); playSlot(d.slot); go('table'); }); }
     $('#dyDel').addEventListener('click', async () => {
       shut();
       if (!await sure('Remove this day?', `\u201c${d.name}\u201d and its photo will be removed from the diary.`, 'Remove')) return;
@@ -2152,7 +2187,7 @@ async function eveLoop() {
       setDim(Math.max(.02, eveDim(e, now) ** 1.6));
       const v = Math.max(1, Math.round(lampLevel()));
       if (!settings.pulse && dim < 1 && v !== sent) { try { await deck.send(say.lamp(v)); sent = v; if (!document.hidden) showLevel(v); } catch { /* next time round */ } }
-      if (dim === 1) sent = -1;
+      if (dim === 1 && sent !== -1) { if (!settings.pulse) try { await deck.send(say.lamp(v)); if (!document.hidden) showLevel(v); } catch { continue; } sent = -1; }      // more time: back up to where it was
     }
     await tick(Math.min(5000, Math.max(250, e.end - Date.now())), false);
   }
@@ -2209,7 +2244,7 @@ async function startEvening() {
     await softColour(c.color);
     if (c.slow) { await deck.speed(CALM.speed); showSlider('#sldSpeed', CALM.speed); }
     if (ids) {
-      const name = c.list.startsWith('l:') ? c.list.slice(2) : 'evening';
+      const name = c.list.startsWith('l:') ? c.list.slice(2) : EVE_LIST;
       if (!c.list.startsWith('l:')) {
         const now = (deck.lists || []).find(l => l.name === name)?.ids || [];
         if (now.join() !== ids.join()) { await deck.saveList(name, ids); await sleep(400); }
@@ -2271,7 +2306,8 @@ $('#btnEveSet').addEventListener('click', () => panel('Evening', body => {
     <div class="note" style="margin:10px 0 14px">Your phone does the dimming, so leave it near the table and plugged in if you can.</div>
     <button class="btn primary full" id="evDone">Done</button>`;
   const opt = (sel, list, now) => { for (const [v, t] of list) { const o = document.createElement('option'); o.value = v; o.textContent = t; $(sel).appendChild(o); } $(sel).value = now; if ($(sel).selectedIndex < 0) $(sel).selectedIndex = 0; };
-  opt('#evList', [...deck.names.filter(n => n !== 'evening').map(n => [`l:${n}`, listTitle(n)]), ...READY.map(([n], i) => [`r:${i}`, n]), ['keep', 'Keep drawing what is on now']], c.list);
+  const lost = c.list.startsWith('l:') && !deck.names.includes(c.list.slice(2));
+  opt('#evList', [...(lost ? [[c.list, `${listTitle(c.list.slice(2))} (${deck.online ? 'not on the table any more' : 'connect to see your playlists'})`]] : []), ...deck.names.filter(n => n !== EVE_LIST).map(n => [`l:${n}`, listTitle(n)]), ...READY.map(([n], i) => [`r:${i}`, n]), ['keep', 'Keep drawing what is on now']], c.list);
   opt('#evSound', SOUNDS.map(([n, k], i) => [String(i), k ? n : 'No sound']), String(c.sound));
   const seg = (sel, list, now, fn) => $(sel).replaceChildren(...list.map(([t, v]) => {
     const b = document.createElement('button'); b.textContent = t; b.classList.toggle('on', String(v) === String(now));
@@ -2348,6 +2384,7 @@ function showKnobs() {
     bar.addEventListener('input', () => { says.textContent = bar.value; buildSoon(); });
     return make('div', { className: 'sl' }, make('div', { className: 'top' }, make('b', { textContent: label }), says), bar);
   }));
+  named($('#shapeKnobs'));
   $('#workName').value = s.name;
   buildSoon();
 }
@@ -2368,6 +2405,7 @@ $$('#srcSeg button').forEach(b => b.addEventListener('click', () => {
   $$('#galGrid .tile').forEach(t => t.classList.remove('playing'));
   galPick++;
   work = { source: src, sourceName: '', rows: null, points: null, busy: work.busy };
+  nextSpot();
   for (const id of new Set(Object.values(CARDS))) $(id).classList.toggle('hidden', id !== CARDS[src]);
   $('#tray').classList.toggle('hidden', src === 'message' || src === 'draw');
   $('#photoKnobs').classList.toggle('hidden', src !== 'image');
@@ -2460,7 +2498,7 @@ const mineTx = (mode, fn) => use('pictures', mode, fn);
 const mineAll = async () => (await mineTx('readonly', b => b.getAll())).map(it => it.timed === 2 || !(it.minutes > 0) ? it : { ...it, minutes: Math.max(1, Math.round(it.minutes * MIN_PER / .27)), timed: 2 }), minePut = it => mineTx('readwrite', b => b.put({ ...it, at: Date.now() }));
 async function renderMine() {
   let items = [];
-  try { items = await mineTx('readonly', st => st.getAll()); } catch { /* shown as empty */ }
+  try { items = await mineAll(); } catch { /* shown as empty */ }
   // Messages share the store but have a section of their own.
   const isMessage = it => /^(msg-|mine-yulia)/.test(it.id);
   const msgs = items.filter(isMessage).sort((a, b) => (b.made || 0) - (a.made || 0));
@@ -2589,12 +2627,13 @@ $('#btnLive').addEventListener('click', async () => {
   } catch (e) { hint(e.message, true); liveRun = null; work.busy = false; freeButtons(); keep({ liveOn: null }); }
 });
 $('#btnDrawUndo').addEventListener('click', () => { lines.pop(); drawChanged(); });
+let cleared = null;
 $('#btnDrawClear').addEventListener('click', () => {
-  const old = lines;
+  const old = cleared = lines;
   lines = []; drawChanged();
   // Undo brings a cleared drawing back until something new is drawn.
   $('#btnDrawUndo').disabled = false;
-  $('#btnDrawUndo').addEventListener('click', e => { if (!lines.length) { e.stopImmediatePropagation(); lines = old; drawChanged(); } }, { once: true, capture: true });
+  $('#btnDrawUndo').addEventListener('click', e => { if (!lines.length && cleared === old) { e.stopImmediatePropagation(); lines = old; cleared = null; drawChanged(); } }, { once: true, capture: true });
 });
 $$('#drawSym button').forEach(b => b.addEventListener('click', () => {
   drawSym = Number(b.dataset.n);
@@ -3204,8 +3243,9 @@ press('#btnExport', async () => {
 async function bringIn(all) {
   const n = await unbundle(all), list = x => (Array.isArray(x) ? x : []);
   const pics = list(all.pictures).filter(isPicture), days = list(all.diary).filter(isDay), inks = list(all.colours);
-  await use('pictures', 'readwrite', b => { pics.forEach(p => b.put(p)); });
-  await use('diary', 'readwrite', b => { days.forEach(d => b.put(d)); });
+  await use('pictures', 'readwrite', b => { pics.forEach(p => b.put({ ...p, at: Date.now() })); });      // newer than any mark that says it was deleted
+  await use('diary', 'readwrite', b => { days.forEach(d => b.put({ ...d, at: Date.now() })); });
+  settings = readSettings();
   if (inks.length && inks.every(c => c === null || /^#[0-9a-f]{6}$/i.test(c))) localStorage.setItem(FAV_KEY, JSON.stringify(inks));
   hint(`Brought in ${n} patterns and ${pics.length} pictures and messages`);
   setTimeout(() => location.reload(), 1600);       // so every screen picks up what came in
@@ -3352,7 +3392,8 @@ onFlip($('#swBuzz'), Boolean(settings.buzz), async on => {
 });
 async function buzz(slot) {
   if (!settings.buzz || settings.morn?.drawing || settings.eve?.before) return;      // not while people sleep
-  const words = `${nameOf(slot)} is finished`;
+  const words = `${nameOf(slot)} is finished`, hour = new Date().getHours();
+  if (hour >= 22 || hour < 8) { if (!document.hidden) hint(words); return; }
   try { navigator.vibrate?.([180, 90, 180]); } catch { /* no motor */ }
   if (!document.hidden) { hint(words); return; }
   try { await (await navigator.serviceWorker.ready).showNotification(words, { body: 'It is waiting in the sand.', icon: 'logo-192.png', tag: 'sandwake-done' }); } catch (e) { deck.note('BUZZ', e.message); }
