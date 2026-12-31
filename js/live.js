@@ -2,7 +2,7 @@
 // The table draws one picture at a time and cannot lift its ball, so a live drawing is one
 // long line sent in short pieces. While one piece is drawn the next is uploaded to the other
 // of two spare slots, and played the moment the first ends. Lifting the finger draws a
-// straight line to wherever it lands next.
+// line to wherever it lands next, back along grooves it already made where that hides it.
 import { toPoints } from './route.js';
 
 const rest = ms => new Promise(done => setTimeout(done, ms));
@@ -10,6 +10,7 @@ export const SLOTS = [60101, 60102];
 const STEP = .012;          // spacing of points, in table radii
 const LONGEST = 3.0;        // about 25 seconds of drawing per piece
 const SMALLEST = .25;       // not worth an upload below this
+const FARBACK = 3;          // how far it may go back along its own line, about 25 seconds
 const NEXT_AT = 6500;       // upload the next piece once this much (of 10000) of the current one is drawn
 
 export class LiveDraw {
@@ -29,6 +30,23 @@ export class LiveDraw {
       const n = Math.max(1, Math.round(d / STEP));
       for (let k = 1; k <= n; k++) this.pts.push([last[0] + (x - last[0]) * k / n, last[1] + (y - last[1]) * k / n]);
     } else this.pts.push([x, y]);
+  }
+  // The finger came down somewhere new. Going back along what is drawn leaves no new mark, so
+  // go back as far as pays off, then straight across from the nearest place.
+  lift([x, y]) {
+    if (!this.on || this.closing) return;
+    const p = this.pts, z = p.length - 1;
+    if (z > 0) {
+      let back = 0, best = z, least = Math.hypot(x - p[z][0], y - p[z][1]);
+      for (let i = z - 1; i >= 0; i--) {
+        back += Math.hypot(p[i][0] - p[i + 1][0], p[i][1] - p[i + 1][1]);
+        if (back > FARBACK) break;
+        const cost = Math.hypot(x - p[i][0], y - p[i][1]) + back * .15;
+        if (cost < least) { least = cost; best = i; }
+      }
+      for (let i = z - 1; i >= best; i--) p.push(p[i]);
+    }
+    this.add([x, y]);
   }
   async start() {
     const d = this.deck;

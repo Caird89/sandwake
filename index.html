@@ -287,7 +287,7 @@
           <div class="seg" id="drawSym"><button data-n="1" class="on">Off</button><button data-n="2">Mirror</button><button data-n="4">4 times</button><button data-n="6">6 times</button></div></div>
         <div class="card" id="liveBox" style="margin-top:14px;padding:12px">
           <button class="btn full" id="btnLive">Draw live on the table (experimental)</button>
-          <div class="note" id="liveNote" style="margin:10px 0 0;text-align:center">The table follows your finger a few seconds behind. It cannot lift its ball, so lifting your finger draws a straight line to where you touch next. Start on a smooth table.</div>
+          <div class="note" id="liveNote" style="margin:10px 0 0;text-align:center">The table follows your finger a few seconds behind. It cannot lift its ball, so when you lift your finger it goes back along its own line where it can, then straight to where you touch next. Start on a smooth table.</div>
         </div>
         <button class="btn primary full" id="btnDrawShow" disabled>Show it in sand</button>
         <canvas id="drawPic" width="420" height="420" class="hidden"></canvas>
@@ -329,6 +329,7 @@
         <button class="drop" id="fileSpot"><b id="fileAsk"></b><span class="tiny" id="fileHelp"></span></button>
         <input type="file" id="pickFile" class="hidden">
         <div class="note" id="fileSays" style="margin-top:10px"></div>
+        <div id="linkRow" class="hidden" style="margin-top:14px"><label class="fld"><span>Or paste a link to one</span><input type="url" id="linkBox" placeholder="https://" autocomplete="off"></label><button class="btn ghost full" id="btnFetch">Get it</button></div>
         <div id="photoKnobs" class="hidden">
           <div class="sl"><div class="top"><b>Lines</b><span id="imgTurnsVal"></span></div><input type="range" id="imgTurns" min="40" max="90" step="2" value="62"></div>
           <div class="sl"><div class="top"><b>Depth</b><span id="imgAmpVal"></span></div><input type="range" id="imgAmp" min="10" max="100" step="1" value="70"></div>
@@ -350,7 +351,7 @@
         <div class="card">
           <div class="note">The preview shows how it should land. If the table draws it turned or back to front, change these and upload it again.</div>
           <div class="note" style="margin-top:8px">Why is it turned? Every table has a built-in starting direction, the way its arm rests when you plug it in. Pictures are drawn from that direction, so on some tables they all come out turned the same amount (one owner measured 57°). HoMedics' own pictures do it too, so it is the table, not the app. To fix it, physically turn the whole table until pictures look upright. This slider only turns pictures you upload, not the built-in ones.</div>
-          <div class="sl"><div class="top"><b>Turn it by</b><span id="layTurnVal"></span></div><input type="range" id="layTurn" min="-180" max="180" step="5"></div>
+          <div class="sl"><div class="top"><b>Turn it by</b><span id="layTurnVal"></span></div><input type="range" id="layTurn" min="-180" max="180" step="1"></div>
           <div class="toggle"><div><b>Mirror</b><div class="tiny">Swaps left and right</div></div><button class="sw" id="layMirror"></button></div>
           <div class="sl"><div class="top"><b>Most points to send</b><span id="layMostVal"></span></div><input type="range" id="layMost" min="2000" max="60000" step="1000"></div>
           <label class="fld" style="margin-top:14px"><span>Its number on the table</span><input type="number" id="workSlot" min="1" max="65535"></label>
@@ -397,6 +398,11 @@
         <div class="state" id="setState">Not connected</div>
         <label class="fld"><span>What do you call it?</span><input type="text" id="tableName" maxlength="16" placeholder="Living room"></label>
         <div class="row"><button class="btn primary grow" id="btnReconnect">Connect</button><button class="btn ghost grow" id="btnDisconnect">Disconnect</button></div>
+      </div>
+      <div class="card plain">
+        <h2>Which way is up?</h2>
+        <div class="note" style="margin-bottom:12px">If pictures lie turned in the sand, match one here and see by how much.</div>
+        <button class="btn full" id="btnUp">Check it</button>
       </div>
       <div class="card plain">
         <div class="toggle"><div><b>Tell me when a picture is finished</b><div class="tiny">A buzz and a message, while Sandwake is open or behind other apps. Quiet at night.</div></div><button class="sw" id="swBuzz"></button></div>

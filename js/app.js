@@ -11,7 +11,7 @@ import { patterns, use, freeNumber, OWN_FROM, OWN_TO, readSettings, writeSetting
 import { SHAPES, drawShape, fromSVG, fromPhoto } from './shapes.js';
 import { MSG } from './letters.js';
 
-const BUILD = '20261230-tray1';
+const BUILD = '20261230-up1';
 const $ = q => document.querySelector(q), $$ = q => [...document.querySelectorAll(q)];
 const sleep = ms => new Promise(ok => setTimeout(ok, ms));
 const count = n => n.toLocaleString();
@@ -1253,7 +1253,7 @@ function slotSheet(slot) {
     if (rec?.geometry) button(box, 'Open in Studio', 'ghost', () => {
       shut();
       work = { source: 'library', sourceName: rec.name, rows: null, points: unpack(rec.geometry), lay: rec.settings, busy: false };
-      $('#workName').value = rec.name; $('#workSlot').value = slot;
+      $('#workName').value = rec.name; $('#workSlot').value = slot; ownSpot = true;
       go('studio'); $('#v-studio').classList.remove('home');
       showTray(); showSize(); freeButtons();
     });
@@ -2319,6 +2319,7 @@ $$('#srcSeg button').forEach(b => b.addEventListener('click', () => {
   for (const id of new Set(Object.values(CARDS))) $(id).classList.toggle('hidden', id !== CARDS[src]);
   $('#tray').classList.toggle('hidden', src === 'message' || src === 'draw');
   $('#photoKnobs').classList.toggle('hidden', src !== 'image');
+  $('#linkRow').classList.toggle('hidden', work.source !== 'file');
   if (file) { [$('#fileTitle').textContent, $('#fileAsk').textContent, $('#fileHelp').textContent, $('#pickFile').accept] = file; $('#pickFile').value = ''; $('#fileSays').textContent = ''; $('#workName').value = ''; }
   ({ generator: showKnobs, gallery: loadGallery, message: queueMessage, draw: drawChanged })[src]?.();
   showTray(); showSize(); freeButtons();
@@ -2471,7 +2472,7 @@ pad.addEventListener('pointerdown', e => {
   e.preventDefault();
   pad.setPointerCapture(e.pointerId);
   live = { id: e.pointerId, sym: drawSym, p: [padPoint(e)] };
-  if (liveRun?.on) liveRun.add(live.p[0]);
+  if (liveRun?.on) liveRun.lift(live.p[0]);
   paintPad();
 });
 pad.addEventListener('pointermove', e => {
@@ -2522,7 +2523,7 @@ $('#btnLive').addEventListener('click', async () => {
       if (v) hint(v.message, true);
     }
   });
-  lines = []; drawChanged();
+  lines = []; $('#drawSym button[data-n="1"]').click(); drawChanged();      // one line only: no repeats while live
   try {
     await liveRun.start();
     btn.textContent = 'Stop live drawing';
@@ -2897,6 +2898,37 @@ for (const [what, over] of [['dragenter', true], ['dragover', true], ['dragleave
 fileSpot.addEventListener('drop', e => openFile(e.dataTransfer.files[0]));
 pickFile.addEventListener('change', () => openFile(pickFile.files[0]));
 let lastPhoto = null;
+// ---- a pattern file from a link: pasted, or in the address as #add=https://...
+async function openLink(words) {
+  let url;
+  try { url = new URL(words.trim()); } catch { throw new Error('That is not a link'); }
+  if (url.protocol !== 'https:') throw new Error('The link has to start with https://');
+  // GitHub shows a page about the file; the file itself is next door.
+  if (url.hostname === 'github.com') { url.pathname = url.pathname.replace(/^(\/[^/]+\/[^/]+)\/(?:blob|raw)\//, '$1/'); url.hostname = 'raw.githubusercontent.com'; }
+  $('#fileSays').textContent = 'Fetching it\u2026';
+  let got;
+  try { got = await fetch(url, { credentials: 'omit', referrerPolicy: 'no-referrer' }); }
+  catch { $('#fileSays').textContent = ''; throw new Error('That site does not let other apps fetch its files. Download the file and choose it here.'); }
+  $('#fileSays').textContent = '';
+  if (!got.ok) throw new Error(`Nothing found at that link (${got.status})`);
+  if (+got.headers.get('content-length') > 8e6) throw new Error('That file is too big for a pattern');
+  const text = await got.text();
+  if (text.length > 8e6) throw new Error('That file is too big for a pattern');
+  if (/^\s*</.test(text)) throw new Error('That link opens a web page, not a pattern file');
+  let name = url.pathname.split('/').pop() || 'Pattern.thr';
+  try { name = decodeURIComponent(name); } catch { /* odd name: as it is */ }
+  await openFile(new File([text], name));
+}
+press('#btnFetch', () => openLink($('#linkBox').value));
+function linkInAddress() {
+  const m = /^#add=(.+)$/.exec(location.hash);
+  if (!m) return;
+  history.replaceState(history.state, '', location.pathname + location.search);
+  let link = m[1]; try { link = decodeURIComponent(link); } catch { /* as it is */ }
+  go('studio'); $('#srcSeg button[data-src=file]').click(); $('#linkBox').value = link;
+  openLink(link).catch(oops);
+}
+addEventListener('hashchange', linkInAddress);
 async function openFile(file, again = false) {
   if (!file) return;
   const src = work.source, mine = ++galPick, says = t => { $('#fileSays').textContent = t; };
@@ -2927,6 +2959,39 @@ onSlide('#layTurn', '#layTurnVal', degrees, v => { keep({ rotationDeg: v }); bui
 onSlide('#layMost', '#layMostVal', count, v => { keep({ maxPoints: v }); build(); });
 onFlip($('#layMirror'), settings.reverseWinding, v => { keep({ reverseWinding: v }); build(); });
 const lay = () => ({ turn: settings.rotationDeg, mirror: settings.reverseWinding, most: settings.maxPoints });
+
+// ---- which way is up: match the picture to the sand, and read the angle off it
+const round180 = v => { const x = ((v + 180) % 360 + 360) % 360 - 180; return x === -180 ? 180 : x; };
+press('#btnUp', () => {
+  const slot = deck.now?.id || settings.lastSlot, rec = slot ? known(slot) : null;
+  let pic = null;
+  if (rec?.geometry) pic = sandOf(unpack(rec.geometry), rec.settings, 420).toDataURL('image/webp', .8);
+  else pic = picOf(rec);
+  if (!pic) { hint('Draw a picture with a clear top first, like an animal or a word', true); return; }
+  const had = rec.geometry ? rec.settings?.rotationDeg ?? 0 : 0;       // turned already when it was sent
+  panel('Which way is up?', box => {
+    remark(box, `This is \u201c${nameOf(slot)}\u201d the right way up. Stand where you usually look at the table and slide until it matches the sand.`);
+    const img = make('img', { src: pic, alt: '', id: 'upPic' }), dial = make('input', { type: 'range', id: 'upDial', min: -180, max: 180, step: 1, value: 0 }), says = remark(box, '');
+    says.id = 'upSays'; says.style.textAlign = 'center';
+    img.style.cssText = 'display:block;width:min(260px,70%);aspect-ratio:1;object-fit:cover;border-radius:50%;margin:0 auto 14px';
+    dial.style.cssText = 'width:100%;margin-bottom:12px'; dial.setAttribute('aria-label', 'Turn the picture');
+    box.append(img, dial, says);
+    // Clockwise is plus here. What is left after taking out our own turn is the table's.
+    const off = () => round180(+dial.value + had);
+    const look = () => {
+      img.style.transform = `rotate(${dial.value}deg)`;
+      const o = off();
+      says.textContent = o ? `Your table sits ${Math.abs(o)}\u00b0 ${o > 0 ? 'clockwise' : 'counter-clockwise'} of upright.` : 'Your table is upright.';
+      turnIt.textContent = o ? `I will turn the table ${Math.abs(o)}\u00b0 ${o > 0 ? 'counter-clockwise' : 'clockwise'}` : 'It is upright';
+      sendIt.classList.toggle('hidden', !o);
+    };
+    const set = (deg, words) => { keep({ rotationDeg: deg }); slideTo('#layTurn', '#layTurnVal', degrees, deg); if (work.rows?.length) build(); shut(); hint(words); };
+    const turnIt = button(box, '', 'primary', () => set(0, off() ? 'Turn the whole table by hand. Every picture then comes out upright.' : 'Good, nothing to change'));
+    const sendIt = button(box, 'Turn my new pictures instead', 'ghost', () => set(off(), 'Pictures you upload from now on are turned to match'));
+    remark(box, 'Turning the table fixes everything, also the pictures it came with. The other way only changes pictures you upload from now on.');
+    dial.addEventListener('input', look); look();
+  });
+});
 
 let buildLater = 0;
 function buildSoon() { clearTimeout(buildLater); buildLater = setTimeout(build, 150); }
@@ -2961,7 +3026,11 @@ function sandOf(points, settings, size = 420) {
 }
 
 function freeButtons() { for (const id of ['#btnUpload', '#btnUploadStart']) $(id).disabled = !deck.online || work.busy || !work.points?.length; }
-function nextSpot() { const n = freeNumber(deck.slots, shelf.map(q => q.slot)); if (n) $('#workSlot').value = n; return n; }
+// A free number, worked out again when the table tells what it holds, unless one was chosen by hand.
+let ownSpot = false;
+function nextSpot() { ownSpot = false; const n = freeNumber(deck.slots, shelf.map(q => q.slot)); if (n) $('#workSlot').value = n; return n; }
+$('#workSlot').addEventListener('input', () => { ownSpot = true; });
+deck.addEventListener('slots', () => { if (!ownSpot && !work.busy) nextSpot(); });
 
 
 // Puts one pattern on the table and remembers its name and picture.
@@ -2976,6 +3045,7 @@ async function sendPattern({ slot, name, points, img = null, source, sourceName,
 }
 async function sendWork(thenPlay) {
   if (!work.points?.length || !linked() || !idle()) return;
+  if (!ownSpot) nextSpot();
   const slot = Math.round(+$('#workSlot').value);
   if (!(slot >= 1 && slot <= OWN_TO)) { hint(`The number has to be from 1 to ${OWN_TO}`, true); return; }
   if (deck.slots.includes(slot) && !await sure('Replace that one?', `${nameOf(slot)} is on the table under number ${slot}. This puts the new one in its place.`, 'Replace it')) return;
@@ -3233,4 +3303,4 @@ slideTo('#sldLamp', '#saysLamp', percent, settings.lastBrightness);
 linkLook('off');
 navigator.serviceWorker?.register('./sw.js').catch(() => { /* it only means no offline copy */ });
 connect({ auto: true });
-
+linkInAddress();
