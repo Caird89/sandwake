@@ -504,3 +504,30 @@ details.adv[open]>summary::after{content:"\2212"}
 /* A shelf with nothing on it says what it is for. */
 .rows [data-sec=msg]:has(#msgGrid:empty) #msgInfo,.rows [data-sec=mine]:has(#mineGrid:empty) #mineInfo{display:block;margin:4px 0 0}
 .rows [data-sec]:has(.galGrid:empty) .galGrid:empty{display:none}
+
+/* Settings: one line each, opened when wanted */
+.set{border-bottom:1px solid var(--line);max-width:640px;margin-inline:auto}
+.set>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;min-height:58px}
+.set>summary::-webkit-details-marker{display:none}
+.set>summary b{font-size:16.5px;font-weight:590;flex:1}
+.set>summary small{font-size:13px;color:var(--dim)}
+.set>summary::after{content:"";width:8px;height:8px;margin:0 4px;border:solid var(--dim);border-width:0 2px 2px 0;transform:rotate(-45deg);transition:transform .2s}
+.set[open]>summary::after{transform:rotate(45deg)}
+.set>.in{padding:2px 0 22px}
+/* On a phone the whole Table screen fits: smaller circle, and Evening, Breathe and Diary in one row of buttons */
+@media (max-width:719px){
+  #v-table .stage .ring{width:min(calc(100vw - 84px),36vh,340px);height:min(calc(100vw - 84px),36vh,340px)}
+  #v-table .trio{gap:8px;margin:8px 0 12px}
+  #v-table .trio button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:50px;padding:0 6px;border-radius:999px;background:rgba(20,48,53,.55);border:1px solid var(--line2)}
+  #v-table .trio :is(i,img){width:32px;height:32px;flex:none;box-shadow:none;margin:0}
+  #v-table .trio b{margin:0;font-size:14.5px}
+  #v-table .transport{margin:10px auto 8px}
+}
+@media (max-width:719px) and (max-height:780px){
+  #v-table .stage .ring{width:min(calc(100vw - 84px),30vh);height:min(calc(100vw - 84px),30vh);margin:14px auto 12px;--g:28px}
+  #v-table .np .sl{min-height:40px}
+}
+#v-settings>.plain{padding-bottom:14px;margin-bottom:0}
+#v-settings>.plain .toggle{margin:12px 0 0}
+/* Everything on these pages keeps to one column */
+@media (min-width:720px){#v-evening>*,#v-settings>*{width:100%;max-width:640px;margin-left:auto!important;margin-right:auto!important}}

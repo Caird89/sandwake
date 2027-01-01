@@ -419,8 +419,7 @@
         <label class="fld"><span>What do you call it?</span><input type="text" id="tableName" maxlength="16" placeholder="Living room"></label>
         <div class="row"><button class="btn primary grow" id="btnReconnect">Connect</button><button class="btn ghost grow" id="btnDisconnect">Disconnect</button></div>
       </div>
-      <div class="card plain">
-        <h2>Which way is up?</h2>
+      <details class="set" id="setUp"><summary><b>Which way is up?</b><small id="upShort"></small></summary><div class="in">
         <div class="note" style="margin-bottom:12px">If pictures lie turned in the sand, match one here and see by how much.</div>
         <button class="btn full" id="btnUp">Check it</button>
         <div id="turnBox" class="hidden" style="margin-top:14px">
@@ -428,12 +427,11 @@
           <div class="pbar hidden" style="margin-bottom:12px"><i id="turnBar"></i></div>
           <button class="btn full" id="btnTurnAll">Turn the ones on the table</button>
         </div>
-      </div>
+      </div></details>
       <div class="card plain">
         <div class="toggle"><div><b>Tell me when a picture is finished</b><div class="tiny">A buzz and a message, while Sandwake is open or behind other apps. Quiet from 10 pm to 8 am.</div></div><button class="sw" id="swBuzz"></button></div>
       </div>
-      <div class="card plain">
-        <h2>Phone and computer together</h2>
+      <details class="set" id="setBoth"><summary><b>Phone and computer together</b><small id="bothShort"></small></summary><div class="in">
         <div id="shareNone" class="note hidden">This browser cannot do this. Back up here and restore on the other one instead.</div>
         <div id="shareNew">
           <div class="note" style="margin-bottom:12px">Both can keep the same names, pictures, messages and diary, through one file in a folder they both reach, like OneDrive, Dropbox or Google Drive. Make the file on one, then open it on the other.</div>
@@ -443,32 +441,29 @@
           <div class="note" id="shareWhen" style="margin-bottom:12px"></div>
           <div class="row"><button class="btn primary grow" id="btnShare">Match them up</button><button class="btn ghost" id="btnShareStop">Stop</button></div>
         </div>
-      </div>
-      <div class="card plain">
-        <h2>Backup</h2>
+      </div></details>
+      <details class="set" id="setBack"><summary><b>Backup</b><small id="backShort"></small></summary><div class="in">
         <div class="note">Your messages, pictures and favourites are kept only on this device. Back up saves them to one file in your Downloads. Keep a copy somewhere else, like Google Drive.</div>
         <div class="note" id="backupWhen" style="margin:8px 0 12px"></div>
         <div class="row"><button class="btn grow" id="btnExport">Back up</button><button class="btn ghost grow" id="btnImport">Restore</button></div>
         <input type="file" id="importInput" accept=".json" class="hidden">
-      </div>
-      <div class="card plain">
-        <h2>Updates</h2>
+      </div></details>
+      <details class="set" id="setNew"><summary><b>Updates</b><small id="newShort"></small></summary><div class="in">
         <div class="note" style="margin-bottom:12px">You have version <span class="mono" id="buildStamp"></span>. This gets the newest one and keeps everything you have made.</div>
         <button class="btn full" id="btnForceUpdate">Force update</button>
-      </div>
-      <div class="card plain credit">
-        <h2>About</h2>
+      </div></details>
+      <details class="set credit" id="setAbout"><summary><b>About</b><small></small></summary><div class="in">
         <div class="note">Sandwake by Steven Caird. It works with HoMedics Drift sand tables and has nothing to do with HoMedics. There is no account, and your pictures and messages never leave this device.
         <br><br>One heartbeat was recorded by <a href="https://freesound.org/people/Benboncan/sounds/62912/" target="_blank" rel="noopener">Benboncan</a>, cut and filtered here, <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>. Lettering in fine lines uses Comic Relief, SIL Open Font License.</div>
-      </div>
-      <details class="adv"><summary>Something not working?</summary>
-        <div class="card">
+      </div></details>
+      <details class="set" id="setLog"><summary><b>Something not working?</b><small></small></summary><div class="in">
+        <div>
           <div class="note" style="margin-bottom:12px">This is what the app and the table have said to each other. Copy it when you want someone to find out what went wrong.</div>
           <div class="note" id="aboutLink" style="white-space:pre-line;margin-bottom:12px"></div>
           <div class="log" id="logBox"></div>
           <button class="btn full" id="btnCopyLog" style="margin-top:12px">Copy it all</button>
         </div>
-      </details>
+      </div></details>
     </section>
   </main>
 

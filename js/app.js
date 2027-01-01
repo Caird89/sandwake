@@ -13,7 +13,7 @@ import { MSG, effort } from './letters.js';
 import { trace, filling } from './trace.js';
 
 const MIN_PER = .142;                       // see drawMins
-const BUILD = '20261231-look1';
+const BUILD = '20270101-fit1';
 const $ = q => document.querySelector(q), $$ = q => [...document.querySelectorAll(q)];
 const sleep = ms => new Promise(ok => setTimeout(ok, ms));
 const count = n => n.toLocaleString();
@@ -2183,7 +2183,7 @@ function showEve() {
     note.textContent = e.late ? 'Your phone went to sleep before bedtime, so the evening did not finish.' : e.before.playing !== undefined ? 'Asleep. Waking it brings back the light and carries on with the picture.' : 'Lights out. Good night.';
   } else {
     btn.textContent = eveBusy ? 'Starting\u2026' : deck.online ? 'Start the evening' : 'Connect to start the evening';
-    note.textContent = `${eveListName(c.list)[0].toUpperCase()}${eveListName(c.list).slice(1)}, ${SOUNDS[c.sound][1] ? SOUNDS[c.sound][0].toLowerCase() : 'no sound'}, lights out at ${clock(bedtime(c.bed))}.${c.list === 'keep' ? '' : ' Starting clears the picture in the sand.'}`;
+    note.textContent = `${eveListName(c.list)[0].toUpperCase()}${eveListName(c.list).slice(1)}, ${SOUNDS[c.sound][1] ? SOUNDS[c.sound][0].toLowerCase() : 'no sound'}, lights out at ${clock(bedtime(c.bed))}.${c.list === 'keep' ? '' : ' Starting clears the picture in the sand.'}`.replace('..', '.');
   }
 }
 const eveDim = (e, now = Date.now()) => Math.max(0, Math.min(1, (e.end - now) / (e.fade * 60000)));
@@ -3210,6 +3210,7 @@ function showTurn() {
   if (turnStop) return;
   const n = deck.online ? toTurn() : [], mins = Math.ceil(n.reduce((t, q) => t + q.geometry.length / 80 * .13 + 6, 0) / 60);
   $('#turnBox').classList.toggle('hidden', !n.length);
+  $('#upShort').textContent = n.length ? `${n.length} to turn` : ''; if (n.length) $('#setUp').open = true;
   $('#turnNote').textContent = n.length ? `${n.length} of your pictures on the table ${n.length === 1 ? 'was' : 'were'} sent before you changed the turn. Sending ${n.length === 1 ? 'it' : 'them'} again takes about ${mins > 90 ? `${(mins / 60).toFixed(1)} hours` : `${mins} minute${mins === 1 ? '' : 's'}`}. Keep Sandwake open and near the table. You can stop and carry on later.` : '';
 }
 press('#btnTurnAll', async () => {
@@ -3339,6 +3340,7 @@ $('#btnCancelUp').addEventListener('click', () => { stopper?.abort(); hint('Canc
 
 
 const showBackup = () => {
+  $('#backShort').textContent = settings.lastBackup ? new Date(settings.lastBackup).toLocaleDateString([], { month: 'short', day: 'numeric' }) : 'Not yet';
   $('#backupWhen').textContent = settings.lastBackup
     ? `Last backup on this device: ${new Date(settings.lastBackup).toLocaleDateString([], { month: 'long', day: 'numeric', year: 'numeric' })}.` : 'Not backed up yet.';
 };
@@ -3514,6 +3516,7 @@ async function showShare() {
   const file = canShare ? await linkedFile() : null;
   $('#shareNone').classList.toggle('hidden', canShare);
   $('#shareNew').classList.toggle('hidden', !canShare || Boolean(file)); $('#shareHave').classList.toggle('hidden', !file);
+  $('#bothShort').textContent = file ? 'On' : '';
   $('#shareWhen').textContent = file ? `${file.name}, ${settings.lastShare ? `last matched ${new Date(settings.lastShare).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })}` : 'not matched yet'}` : '';
 }
 let sharing = false;
@@ -3559,7 +3562,7 @@ async function freshCopy() {
   location.replace(`${location.pathname}?v=${Date.now()}`);
 }
 $('#btnForceUpdate').addEventListener('click', freshCopy);
-$('#buildStamp').textContent = BUILD;
+$('#buildStamp').textContent = BUILD; $('#newShort').textContent = BUILD;
 
 await readShelf();
 drawSlots(); showChosen(); showKnobs(); nextSpot();
