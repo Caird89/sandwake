@@ -14,7 +14,7 @@ import { MSG, effort } from './letters.js';
 import { trace, filling } from './trace.js';
 
 const MIN_PER = .142;                       // see drawMins
-const BUILD = '20270101-photo2';
+const BUILD = '20270101-mandala1';
 const $ = q => document.querySelector(q), $$ = q => [...document.querySelectorAll(q)];
 const sleep = ms => new Promise(ok => setTimeout(ok, ms));
 const count = n => n.toLocaleString();
@@ -1255,7 +1255,7 @@ $$('#patTabs .chip').forEach(b => b.addEventListener('click', () => {
 
 $$('.seeall').forEach(b => b.addEventListener('click', () => { $(`#patTabs .chip[data-tab=${b.dataset.go}]`).click(); window.scrollTo(0, 0); }));
 // One picture a day at the top, from the ones that come out best in real sand.
-const PICKS = ['temple-elephant', 'mandala', 'ram', 'two-stones', 'spiral-shell', 'castle', 'wild-horse', 'octopus', 'snow-crystal', 'lotus-wheel', 'lighthouse', 'mountain-ram', 'hill-map', 'fox', 'guitar', 'seahorse', 'lion', 'whirling-square', 'great-owl', 'ringed-planet', 'sea-turtle', 'tiger', 'palm-island', 'phoenix', 'golden-bloom', 'night-cat', 'kaleidoscope-bold', 'tree-of-life', 'dragon', 'echo-of-a-heart', 'medusa', 'forest-king'];
+const PICKS = ['temple-elephant', 'mandala', 'ram', 'two-stones', 'rose-window', 'dahlia', 'spiral-shell', 'castle', 'wild-horse', 'octopus', 'snow-crystal', 'lotus-wheel', 'lighthouse', 'mountain-ram', 'hill-map', 'fox', 'guitar', 'seahorse', 'lion', 'whirling-square', 'great-owl', 'ringed-planet', 'sea-turtle', 'tiger', 'palm-island', 'phoenix', 'golden-bloom', 'night-cat', 'kaleidoscope-bold', 'tree-of-life', 'dragon', 'echo-of-a-heart', 'medusa', 'forest-king'];
 function showHero() {
   const now = new Date(), day = Math.floor((now - now.getTimezoneOffset() * 60000) / 864e5);
   const it = galItems?.find(x => x.id === PICKS[day % PICKS.length]);
@@ -2450,8 +2450,8 @@ const GROUPS = [
   ['Animals', 'temple-elephant ram mountain-ram wild-horse fox lion tiger great-owl night-owl eagle peacock hummingbird howling-wolf bear sleeping-fox rubber-duck frog elephant-and-balloon cat-and-moon night-cat two-swans penguin dinosaur butterfly dragonfly bumblebee coiled-snake'],
   ['Sea', 'spiral-shell octopus seahorse sea-turtle little-turtle two-koi whale-tail dolphin crab jellyfish nautilus great-wave surf beach-sunset tall-ship sailboat lighthouse anchor kraken'],
   ['Flowers', 'rose blossom lotus-wheel golden-bloom sunflower tree-of-life bonsai'],
-  ['Love', 'love-tree two-birds linked-hearts forever echo-of-a-heart heartbeat'],
-  ['Patterns', 'mandala kaleidoscope celtic-wreath labyrinth vortex pinwheel whirling-square whirling-triangle two-stones hill-map silk woven-petals triangles-in-triangles flowsnake trefoil-knot yin-yang'],
+  ['Love', 'love-tree two-birds linked-hearts forever heart-mandala echo-of-a-heart heartbeat'],
+  ['Patterns', 'mandala lotus-mandala sun-mandala eight-point-star rose-window dahlia kaleidoscope celtic-wreath labyrinth vortex pinwheel whirling-square whirling-triangle two-stones hill-map silk woven-petals triangles-in-triangles flowsnake trefoil-knot yin-yang'],
   ['Places', 'skyline castle volcano mountain-lake palm-island campsite desert-cactus moonlit-dunes balanced-stones mushroom-house'],
   ['Sky', 'sun-and-moon rocket astronaut ringed-planet crescent-moon hot-air-balloon paper-plane good-morning-sun'],
   ['Seasons', 'maple-leaf snow-crystal snowman christmas-tree pumpkin'],
