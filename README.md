@@ -8,10 +8,15 @@ An app for HoMedics Drift sand tables, over Bluetooth. There is no account and n
 
 <p align="center"><img src="art/kraken.jpg" width="420" alt="The Kraken design drawn in the sand"></p>
 
-![The Patterns, Studio and Message screens](art/screens.jpg)
+![The Designs, Message and Photo screens](art/screens.jpg)
 
-- **60 designs** made for this table, and it plays the ones that came with it
-- **Write a message in the sand**, draw with your finger, or turn shapes, line art and photos into patterns
+<p align="center"><img src="art/photo.jpg" width="300" alt="A photo of a cat on one side, and the same cat as lines in sand on the other"></p>
+
+- **130 designs** made for this table, and it plays the ones that came with it
+- **Write a message in the sand**. Each letter gets the room it needs, in capitals, small letters or Cyrillic
+- **Photos:** a photo becomes the few bold lines that make it recognisable. Zoom in, move it, then touch it up by hand
+- **Draw** with your finger, rub lines out, and open your drawings and messages again to change them. Or make shapes from spirals, petals and curves
+- **Quicker, with raked lines:** a third less time, with a background like a raked garden
 - **Logo maker:** a flat logo or icon becomes clean grooves. Tap away what you do not want and add words underneath
 - **Light:** any colour, fading, breathing, a heartbeat, or following music
 - **Evening:** dims the light, slows the ball and stops at bedtime
@@ -43,15 +48,18 @@ It is made and tested on the 16 inch ST-300. Other sizes may work but have not b
 | `js/shapes.js` | Shapes, line art and photos |
 | `js/letters.js` | Messages in sand, and the simulated sand |
 | `js/trace.js` | The logo maker: from a flat picture to lines |
+| `js/photo.js` | From a photo to bold lines |
 | `js/live.js` | Drawing live |
 | `js/keep.js` | What is kept on the phone, backup and restore |
 | `js/app.js` | The screens |
-| `gallery/` | Designs made for this app |
+| `gallery/` | Designs made for this app: points the ball follows (`.thr`), or lines that the app rakes itself (`.json`) |
 
 Put the folder on any https address and open it. There is nothing to build.
 
 ## Made by others
 
 - `fonts/`: Comic Relief, SIL Open Font License 1.1.
+- `art/photo.jpg`: from Chelsea the cat by Stéfan van der Walt, CC0.
+- `js/photo.js` follows the coherent line drawing method of Kang, Lee and Chui (2007).
 - `sounds/heart-stethoscope.wav`: from a recording by Benboncan on Freesound (62912), cut and filtered, CC BY 3.0.
 - `sounds/heart-close.wav`: BigSoundBank 0218, CC0.

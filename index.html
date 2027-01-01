@@ -213,7 +213,7 @@
       <div id="patTabs">
         <button class="chip on" data-tab="all">All</button>
         <button class="chip" data-tab="fav">Favourites</button>
-        <button class="chip" data-tab="new">New designs</button>
+        <button class="chip" data-tab="new">Designs</button>
         <button class="chip" data-tab="msg">Messages</button>
         <button class="chip" data-tab="mine">Mine</button>
         <button class="chip" data-tab="table">On the table</button>
@@ -238,7 +238,7 @@
         <input type="file" id="mineFile" class="hidden">
       </div>
       <div class="card" data-sec="new">
-        <div class="row between"><h2 style="margin:0">New designs</h2><button class="seeall" data-go="new">See all</button></div>
+        <div class="row between"><h2 style="margin:0">Designs</h2><button class="seeall" data-go="new">See all</button></div>
         <button class="btn full" id="btnAll" style="margin:4px 0 6px">Put them all on the table</button>
         <div class="bar hidden" id="allBar" style="height:8px;border-radius:4px;background:var(--surface2);overflow:hidden;margin:6px 0"><i style="display:block;height:100%;width:0;background:var(--sand)"></i></div>
         <div class="note" id="allNote" style="margin-bottom:8px"></div>
@@ -263,7 +263,7 @@
         <div class="ways">
           <button data-way="message"><img src="./art/message.jpg" alt=""><b>Message</b><span>Write words in the sand</span></button>
           <button data-way="draw"><img src="./gallery/butterfly-bold.jpg" alt="" loading="lazy"><b>Draw</b><span>Use your finger, or trace a photo</span></button>
-          <button data-way="image"><img src="./gallery/tiger.jpg" alt="" loading="lazy"><b>Photo</b><span>Turn a picture into sand</span></button>
+          <button data-way="image"><img src="./art/photo.jpg" alt="" loading="lazy"><b>Photo</b><span>Turn a picture into sand</span></button>
           <button data-way="logo"><img src="./art/logo.jpg" alt="" loading="lazy"><b>Logo</b><span>Clean lines from a logo or icon</span></button>
         </div>
         <div class="lines">
@@ -280,9 +280,10 @@
         <canvas id="drawPad" width="720" height="720"></canvas>
         <div class="row" style="gap:8px;margin-top:14px">
           <button class="btn ghost grow" id="btnDrawUndo" disabled>Undo</button>
+          <button class="btn ghost grow" id="btnDrawRub" aria-pressed="false" disabled>Rub out</button>
           <button class="btn ghost grow" id="btnDrawClear" disabled>Clear</button>
-          <button class="btn ghost grow" id="btnDrawPhoto">Trace a photo</button>
         </div>
+        <button class="btn ghost full" id="btnDrawPhoto" style="margin-top:8px">Trace a photo</button>
         <input type="file" id="drawPhoto" accept="image/*" class="hidden">
         <div class="fld" style="margin-top:14px"><span>Repeat each line</span>
           <div class="seg" id="drawSym"><button data-n="1" class="on">Off</button><button data-n="2">Mirror</button><button data-n="4">4 times</button><button data-n="6">6 times</button></div></div>
@@ -312,6 +313,7 @@
           <canvas id="logoPic" width="420" height="420" class="hidden"></canvas>
           <div class="note" id="logoNote" style="text-align:center;margin:12px 0 0"></div>
           <button class="btn full hidden" id="btnLogoSave" style="margin-top:12px">Save to My pictures</button>
+        <button class="btn ghost full hidden" id="btnLogoDraw" style="margin-top:8px">Touch it up by hand</button>
         </div>
       </div>
 
@@ -351,14 +353,25 @@
         <div class="note" id="fileSays" style="margin-top:10px"></div>
         <div id="linkRow" class="hidden" style="margin-top:14px"><label class="fld"><span>Or paste a link to one</span><input type="url" id="linkBox" placeholder="https://" autocomplete="off"></label><button class="btn ghost full" id="btnFetch">Get it</button></div>
         <div id="photoKnobs" class="hidden">
+          <div class="seg" id="photoStyle"><button data-style="lines" class="on">Lines</button><button data-style="shade">Shading</button></div>
+          <div id="photoWork" class="hidden"><canvas id="photoPad" width="720" height="720" role="img" aria-label="Your photo, in the circle of the table. Drag it to move it."></canvas>
+          <div class="note" style="margin:10px 0 0;text-align:center">Drag to move it, pinch or slide to zoom.</div></div>
+          <div class="sl"><div class="top"><b>Zoom</b><span id="photoZoomVal"></span></div><input type="range" id="photoZoom" min="60" max="400" step="5" value="100"></div>
+          <div id="photoLineKnobs">
+            <div class="sl"><div class="top"><b>Detail</b><span id="photoDetailVal"></span></div><input type="range" id="photoDetail" min="0" max="100" step="5" value="65"></div>
+            <button class="btn ghost full hidden" id="btnPhotoDraw" style="margin-top:6px">Touch it up by hand</button>
+          </div>
+          <div id="photoShadeKnobs" class="hidden">
           <div class="sl"><div class="top"><b>Lines</b><span id="imgTurnsVal"></span></div><input type="range" id="imgTurns" min="40" max="90" step="2" value="62"></div>
           <div class="sl"><div class="top"><b>Depth</b><span id="imgAmpVal"></span></div><input type="range" id="imgAmp" min="10" max="100" step="1" value="70"></div>
           <div class="toggle"><div><b>Swap light and dark</b></div><button class="sw" id="swInvert"></button></div>
+          </div>
         </div>
       </div>
       <div class="card" id="sendCard">
         <h2>Put it on the table</h2>
         <label class="fld"><span>Name</span><input type="text" id="workName" placeholder="My pattern" maxlength="60"></label>
+        <div class="toggle hidden" id="quickRow"><div><b>Quicker, with raked lines</b><div class="tiny">About a third less time. The background shows its lines, like a raked garden.</div></div><button class="sw" id="swQuick" aria-label="Quicker, with raked lines"></button></div>
         <div class="row"><button class="btn primary grow" id="btnUploadStart">Upload and play</button><button class="btn" id="btnUpload">Just upload</button></div>
         <div id="sendBox" class="hidden">
           <div class="pbar"><i id="sendBar"></i></div>
@@ -492,6 +505,7 @@
   <div class="vpic"><img id="vImg" alt=""></div>
   <div class="vname" id="vName"></div>
   <div class="seg hidden" id="vAlt"><button>Detailed</button><button>Bold</button></div>
+  <div class="seg hidden" id="vPace"><button>Smooth sand</button><button>Quicker, raked</button></div>
   <div class="note" id="vInfo"></div>
   <div class="vrow"><button class="cbtn" id="vPrev" title="Previous"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.500 5.500 8 12l6.500 6.500"/></svg></button>
     <button class="btn primary" id="vPlay"></button>

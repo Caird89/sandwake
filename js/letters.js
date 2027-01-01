@@ -29,13 +29,13 @@ export const MSG = (() => {
     C:[.7,'~.7,.82 .42,1 .12,.86 0,.5 .12,.14 .42,0 .7,.18'],D:[.68,'0,0 0,1|~0,1 .38,.96 .66,.72 .68,.5 .66,.28 .38,.04 0,0'],
     E:[.56,'.56,0 0,0 0,1 .56,1|0,.52 .46,.52'],F:[.56,'0,0 0,1 .56,1|0,.52 .46,.52'],
     G:[.74,'~.7,.82 .42,1 .12,.86 0,.5 .12,.14 .42,0 .72,.14|.72,.14 .72,.46 .42,.46'],H:[.66,'0,0 0,1|.66,0 .66,1|0,.5 .66,.5'],
-    I:[.02,'0,0 0,1'],J:[.5,'~0,.22 .1,.04 .28,0 .45,.1 .5,.3|.5,.3 .5,1'],K:[.64,'0,0 0,1|.6,1 0,.42|.18,.6 .64,0'],L:[.54,'0,1 0,0 .54,0'],
+    I:[.02,'0,0 0,1'],J:[.5,'~0,.22 .1,.04 .28,0 .45,.1 .5,.3|.5,.3 .5,1'],K:[.64,'0,0 0,1|.6,1 0,.42|.18,.6 .64,0'],L:[.54,'.54,0 0,0 0,1'],
     M:[.86,'0,0 .08,1 .43,.3 .78,1 .86,0'],N:[.68,'0,0 0,1 .68,0 .68,1'],O:[.78,'~.39,0 .08,.16 0,.5 .08,.84 .39,1 .70,.84 .78,.5 .70,.16 .39,0'],
     P:[.6,'0,0 0,1|~0,1 .40,.98 .6,.72 .40,.46 0,.44'],Q:[.78,'~.39,0 .08,.16 0,.5 .08,.84 .39,1 .70,.84 .78,.5 .70,.16 .39,0|.48,.28 .8,-.04'],
     R:[.74,'0,0 0,1|~0,1 .40,.99 .6,.80 .42,.60 0,.58|.26,.59 .74,0'],S:[.62,'~.58,.84 .34,1 .08,.90 .04,.70 .20,.56 .44,.46 .60,.28 .50,.07 .26,0 0,.16'],
     T:[.7,'.35,0 .35,1|0,1 .7,1'],U:[.68,'0,1 0,.34|~0,.34 .08,.09 .34,0 .60,.09 .68,.34|.68,.34 .68,1'],V:[.74,'0,1 .37,0 .74,1'],W:[1.02,'0,1 .24,0 .51,.72 .78,0 1.02,1'],
-    X:[.7,'0,0 .7,1|0,1 .7,0'],Y:[.7,'.35,0 .35,.48 0,1|.35,.48 .7,1'],Z:[.64,'0,1 .64,1 0,0 .64,0'],
-    0:[.66,'~.33,0 .07,.16 0,.5 .07,.84 .33,1 .59,.84 .66,.5 .59,.16 .33,0'],1:[.24,'.24,0 .24,1 0,.78'],2:[.6,'~0,.78 .12,.96 .34,1 .56,.86 .54,.62 .30,.32 0,0|0,0 .6,0'],
+    X:[.7,'0,0 .7,1|0,1 .7,0'],Y:[.7,'.35,0 .35,.48 0,1|.35,.48 .7,1'],Z:[.64,'.64,0 0,0 .64,1 0,1'],
+    0:[.66,'~.33,0 .07,.16 0,.5 .07,.84 .33,1 .59,.84 .66,.5 .59,.16 .33,0'],1:[.24,'.24,0 .24,1 0,.78'],2:[.6,'.6,0 0,0|~0,0 .30,.32 .54,.62 .56,.86 .34,1 .12,.96 0,.78'],
     3:[.58,'~0,.86 .26,1 .52,.88 .50,.64 .22,.54|~.22,.54 .54,.44 .56,.16 .28,0 0,.14'],4:[.66,'.48,0 .48,1 0,.30 .66,.30'],5:[.6,'.54,1 .06,1 .03,.56|~.03,.56 .32,.62 .58,.46 .56,.14 .28,0 0,.12'],
     6:[.62,'~.52,.94 .22,.78 .02,.40 .10,.08 .34,0 .58,.14 .58,.42 .34,.54 .04,.36'],7:[.6,'.16,0 .6,1 0,1'],
     8:[.6,'~.3,.54 .06,.66 .08,.90 .3,1 .52,.90 .54,.66 .3,.54|~.3,.54 .02,.40 .04,.10 .3,0 .56,.10 .58,.40 .3,.54'],9:[.62,'~.10,.06 .40,.22 .60,.60 .52,.92 .28,1 .04,.86 .04,.58 .28,.46 .58,.64'],
@@ -71,15 +71,17 @@ export const MSG = (() => {
     o.push(p[p.length - 1]);
     return o;
   };
-  // D, B, P and R go up the stem and on round the bowl without a break: drawn apart, the second of the
-  // two shuts the first off at the corner (seen on a real D).
-  const ONE = new Set('DBPR\u0412\u0420');
+  // A letter whose strokes follow on from each other is drawn as one: drawn apart, each new stroke shuts
+  // off the end of the one before (seen on a real D, and on U, which fell into three). The figures are
+  // left as they are, for they came out well, all but the 2. A flat foot is entered from its tip, so that
+  // the corner is one clean turn.
+  const ONE = { has: ch => !/[013-9]/.test(ch) };
   const strokes = ch => {
     const o = LET[ch][1].split('|').map(s => {
       const p = s.replace('~', '').split(' ').map(q => q.split(',').map(Number));
       return s[0] === '~' ? curve(p) : p;
     });
-    if (ONE.has(ch)) while (o[1] && Math.hypot(o[0].at(-1)[0] - o[1][0][0], o[0].at(-1)[1] - o[1][0][1]) < 1e-6) o.splice(0, 2, [...o[0], ...o[1].slice(1)]);
+    if (ONE.has(ch)) for (let i = 0; i < o.length - 1;) { if (Math.hypot(o[i].at(-1)[0] - o[i + 1][0][0], o[i].at(-1)[1] - o[i + 1][0][1]) < 1e-6) o.splice(i, 2, [...o[i], ...o[i + 1].slice(1)]); else i++; }
     return o;
   };
   // Turn strokes into closed walks that only ever retrace themselves, one for
@@ -163,52 +165,94 @@ export const MSG = (() => {
     return { chars, w: chars.reduce((s, c) => s + c.w, 0) + FTRACK * (chars.length - 1),
       up: m.actualBoundingBoxAscent / EM, down: Math.max(0, m.actualBoundingBoxDescent / EM) };
   }
-  let roam = false;                      // words may leave the middle, when a shape will fill the space they leave
   let look = 'caps', edge = 0;            // lettering, and room kept free for a border
-  const TRACK = .40;                     // a wide groove shoves sand into its neighbour: T beside H, in real sand
+  // A wide groove shoves sand into its neighbour, so letters and lines keep this far apart, in table radii,
+  // however small they are (close letters filled each other in real sand).
+  const APART = .12, BELOW = .15;
+  // Letters with many uprights stay this wide when the rest get narrow, as far as that is at most .6 over their share.
+  const LEAST = { W: .36, M: .30, N: .17, w: .30, m: .30, Ж: .30, Ш: .30, Щ: .34, Ю: .30, Ф: .26, Ы: .26, И: .17, Й: .17, М: .30 };
+  const wide = (c, w, sx) => Math.max(w * sx, Math.min(LEAST[c] || 0, w * sx * 1.6));
+  // How wide the letters of a line may be to fill `room`: gaps as wide as APART where they fit, and never less than a good half letter.
+  function fill(m, room, most) {
+    let sx = 0, fixed = 0, loose = m.w;
+    for (let i = 0; i < 4; i++) {
+      const left = room - fixed;
+      sx = Math.min(most, Math.max(Math.min(left / (loose + .3 * m.n), 9), 0));
+      if (.3 * sx < APART) sx = Math.min(most, Math.max((left - APART * m.n) / loose, left / (loose + .8 * m.n), .01));
+      fixed = loose = 0;
+      for (const { c, w } of m.chars) { const q = wide(c, w, sx); if (q > w * sx * 1.59) loose += w * 1.6; else if (q > w * sx) fixed += q; else loose += w; }
+      if (look === 'slant') loose += .2;
+      if (!loose) loose = .01;
+    }
+    return sx;
+  }
   function measure(line) {
     const chars = [...line].map(c => ({ c, w: c === ' ' ? .22 : LET[c][0] }));
     const ys = chars.filter(({ c }) => c !== ' ').flatMap(({ c }) => LET[c][1].split(/[ |]/).map(q => Number(q.split(',')[1])));
-    return { chars, w: chars.reduce((s, c) => s + c.w, 0) + TRACK * (chars.length - 1) + (look === 'slant' ? .2 : 0), up: Math.max(.62, ...ys), down: Math.max(0, -Math.min(0, ...ys)) };
+    return { chars, w: chars.reduce((s, c) => s + c.w, 0) + (look === 'slant' ? .2 : 0), n: chars.length - 1, up: Math.max(.62, ...ys), down: Math.max(0, -Math.min(0, ...ys)) };
   }
-  // Biggest size at which every line's corners stay inside the circle.
-  // `k` makes the letters taller without making them wider.
-  function fit(lines, k = 1) {
-    const ms = lines.map(fine ? measureFont : measure).map(m => ({ ...m, up: m.up * k, down: m.down * k })), GAP = fine ? .20 : .36;
+  // Fine style: the biggest size at which every line's corners stay inside the circle.
+  function fitFine(lines) {
+    const ms = lines.map(measureFont), GAP = .20, R = .90 - edge;
     const tall = ms.reduce((s, m) => s + m.up + m.down, 0) + GAP * (ms.length - 1);
-    const R = (fine ? .90 : .85) - edge;
-    let y = tall / 2;
-    for (const m of ms) { m.top = y; m.base = y - m.up; m.bot = m.base - m.down; y = m.bot - GAP; }
-    const at = up => Math.min(...ms.map(m => R / Math.hypot(m.w / 2, Math.max(Math.abs(m.top + up), Math.abs(m.bot + up)))));
-    // In the middle, unless a long first or last word gains a good deal from lying nearer to where the circle is widest.
-    let size = at(0), move = 0;
-    if (!fine && roam && ms.length > 1) for (let i = -20; i <= 20; i++) { const up = tall * i / 50, v = at(up); if (v > size * 1.005 && v > at(0) * 1.06) { size = v; move = up; } }
-    if (move) for (const m of ms) { m.top += move; m.base += move; m.bot += move; }
-    return { ms, k, lines, size: Math.min(size, fine ? .62 : .70) };
+    let y = tall / 2, size = .62;
+    for (const m of ms) { m.top = y; m.base = y - m.up; m.bot = m.base - m.down; y = m.bot - GAP; size = Math.min(size, R / Math.hypot(m.w / 2, Math.max(Math.abs(m.top), Math.abs(m.bot)))); }
+    return { ms, size, score: size };
   }
-  function layout(text) {
-    const typed = text.split('\n').map(l => l.trim().replace(/\s+/g, ' ')).filter(Boolean);
-    if (typed.length > 1) return fit(typed);
-    const words = (typed[0] || '').split(' '), n = Math.min(words.length - 1, 9);
+  // Bold style. All lines are as tall as each other, but each is as wide as the circle allows at its
+  // height. What makes a letter readable is how far apart its own strokes lie, across and up, so the
+  // height and the place are chosen to give the worst line the most room for both.
+  function fitBold(lines, shape, quick) {
+    const ms = lines.map(measure), R = .87 - edge, n = ms.length, ups = ms.reduce((q, m) => q + m.up + m.down, 0);
+    let best = null;
+    for (let h = .62; h >= .03 && !(best && h / .34 < best.score); h -= quick ? .04 : .01) for (let off = quick ? 0 : -6; off <= (quick ? 0 : 6); off++) {
+      const below = Math.min(BELOW, .6 * h), tall = ups * h + below * (n - 1);
+      let y = tall / 2 + off * .05, low = 9;
+      if (y > R || tall - y > R) continue;
+      const sets = ms.map(m => {
+        const top = y, base = y - m.up * h, bot = base - m.down * h, room = 2 * Math.sqrt(Math.max(0, R * R - Math.max(Math.abs(top), Math.abs(bot)) ** 2));
+        y = bot - below;
+        const sx = fill(m, room, h);
+        low = Math.min(low, sx);
+        return { ...m, top, base, bot, sx, room };
+      });
+      const score = 1 / Math.hypot(.19 / low, .34 / h) * (1 - .08 * Math.abs(off * .05));
+      if (best && score <= best.score) continue;
+      // A short line may be wider than a long one, but still look as if it belongs.
+      for (const m of sets) {
+        m.sx = Math.min(m.sx, low * 1.6);
+        const ink = m.chars.reduce((q, { c, w }) => q + wide(c, w, m.sx), look === 'slant' ? .2 * m.sx : 0);
+        m.gap = m.n ? Math.min(Math.max(APART, .3 * m.sx), Math.max(0, m.room - ink) / m.n) : 0;
+        m.w = ink + m.gap * m.n;
+      }
+      const f = { ms: sets, size: 1, h, score, seems: Math.min(low * 1.45, h * .8) };
+      if (shape && !hearts(f, shape === 'soft').some(q => q.g >= .11)) continue;
+      best = f;
+    }
+    return best;
+  }
+  const fit = (lines, shape, quick) => fine ? fitFine(lines) : fitBold(lines, shape, quick) || fitBold(lines);
+  function layout(text, shape) {
+    // A word of thirteen letters or more cannot be read on one line, so it breaks after the vowel nearest its middle.
+    const broken = w => {
+      if (fine || w.length < 13) return [w];
+      let at = 0;
+      for (let i = 4; i < w.length - 3; i++) if (/[AEIOUYАЕИОУЫЭЮЯ]/i.test(w[i - 1]) && !/[AEIOUYАЕИОУЫЭЮЯ]/i.test(w[i]) && Math.abs(i - w.length / 2) < Math.abs(at - w.length / 2)) at = i;
+      return at ? [w.slice(0, at) + '-', w.slice(at)] : [w];
+    };
+    const typed = text.split('\n').map(l => l.trim().replace(/\s+/g, ' ')).filter(Boolean).flatMap(l => l.includes(' ') ? [l] : broken(l));
+    if (typed.length > 1) return fit(typed, shape);
+    const words = (typed[0] || '').split(' ').flatMap(broken), n = Math.min(words.length - 1, 9);
     let best = null;
     for (let bits = 0; bits < 1 << n; bits++) {
       const lines = [words[0]];
       for (let i = 1; i < words.length; i++) {
         if (i <= n && bits >> (i - 1) & 1) lines.push(words[i]); else lines[lines.length - 1] += ' ' + words[i];
       }
-      const f = fit(lines);
-      if (!best || f.size > best.size) best = f;
+      const f = fit(lines, '', true);
+      if (!best || f.score > best.score) { best = f; best.lines = lines; }
     }
-    return best;
-  }
-  // A long word makes every letter small. Where there is height to spare, use it: the letters get
-  // taller, so the bars of an E or B lie far enough apart to stay open. One shape still has to fit.
-  function stretch(f, soft, wants) {
-    for (let k = 2.4; !fine && k > 1.05; k -= .1) {
-      const g = fit(f.lines, k);
-      if (g.size >= f.size * .95 && g.size * k <= .46 && (!wants || hearts(g, soft).some(h => h.g >= .11))) return g;
-    }
-    return f;
+    return fine ? best : fit(best.lines, shape);
   }
   function shapeLine(kind, x, y, g) {    // table units
     const o = [];
@@ -229,11 +273,11 @@ export const MSG = (() => {
     const under = soft && !fine ? .08 : 0, over = !soft && fine ? .08 : 0;
     const spots = [];
     for (const m of f.ms) {
-      const top = m.top * f.size, bot = m.bot * f.size, mid = (top + bot) / 2, half = m.w * f.size / 2 + .05;
+      const top = m.top * f.size, bot = m.bot * f.size, mid = (top + bot) / 2, half = m.w * f.size / 2 + (fine ? .05 : .08);
       const room = Math.sqrt(Math.max(0, (.93 - edge) ** 2 - (Math.abs(mid) + .10) ** 2)) - half;
       if (room >= .22) for (const s of [-1, 1]) spots.push({ x: s * (half + room / 2), y: mid - under / 2, g: Math.min(room / 2 - .01, .15 - under / 4), room });
     }
-    const hi = f.ms[0].top * f.size + .05 + over, lo = f.ms[f.ms.length - 1].bot * f.size - .05 - under;
+    const clear = fine ? .05 : .08, hi = f.ms[0].top * f.size + clear + over, lo = f.ms[f.ms.length - 1].bot * f.size - clear - under;
     const far = .89 - edge;
     if (far - hi >= .24) spots.push({ x: 0, y: (hi + far) / 2, g: Math.min((far - hi) / 2 - .01, .17), room: far - hi });
     if (lo + far >= .24) spots.push({ x: 0, y: (lo - far) / 2, g: Math.min((lo + far) / 2 - .01, .17), room: lo + far });
@@ -307,8 +351,7 @@ export const MSG = (() => {
   // Bold shapes are items: closed walks entered from the row under them. Fine
   // shapes are a height map that lifts the rows. Letters and hearts choose freely.
   function compose(text, { shape, shapeStyle, border }) {
-    roam = shape !== 'none';
-    const items = [], soft = shapeStyle === 'fine', f = stretch(layout(text), soft, shape !== 'none');
+    const items = [], soft = shapeStyle === 'fine', f = layout(text, shape === 'none' ? '' : soft ? 'soft' : 'bold');
     let hs = [], lifted = false;
     if (shape !== 'none') for (let i = 0; i < 6 && !(hs = hearts(f, soft)).length; i++) f.size *= .94;
     cx.setTransform(1, 0, 0, 1, 0, 0);
@@ -319,8 +362,8 @@ export const MSG = (() => {
       let x = -m.w / 2;
       for (const { c, w } of m.chars) {
         if (fine) { cx.fillText(c, (x * f.size + 1) * G / 2, (1 - m.base * f.size) * G / 2); lifted = true; }
-        else if (c !== ' ') items.push(...walks(strokes(c).map(s => s.map(([a, b]) => [(x + a + (look === 'slant' ? .2 * b : 0)) * f.size, (m.base + b * f.k) * f.size]))));
-        x += w + (fine ? FTRACK : TRACK);
+        else if (c !== ' ') items.push(...walks(strokes(c).map(s => s.map(([a, b]) => [(x + a * wide(c, w, m.sx) / w + (look === 'slant' ? .2 * b * m.sx : 0)) * f.size, (m.base + b * f.h) * f.size]))));
+        x += fine ? w + FTRACK : wide(c, w, m.sx) + m.gap;
       }
     }
     for (const h of hs) {
@@ -340,7 +383,7 @@ export const MSG = (() => {
         return amp * ((H[o] * (1 - a) + H[o + 1] * a) * (1 - b) + (H[o + G] * (1 - a) + H[o + G + 1] * a) * b);
       };
     }
-    return { items, lift, size: f.size };
+    return { items, lift, size: fine ? f.size : f.seems };
   }
   function path(text, o) {
     fine = o.fine; look = o.look; edge = o.border === 'none' ? 0 : .16;
@@ -350,14 +393,19 @@ export const MSG = (() => {
   function row(text, y, h) {
     const { text: t } = clean(text, false), all = [...t.trim()];
     if (!all.length) return null;
-    const half = Math.sqrt(Math.max(0, .86 ** 2 - Math.max(Math.abs(y), Math.abs(y + h)) ** 2)), gap = .125;
-    const w = all.reduce((q, c) => q + (c === ' ' ? .22 : LET[c][0]), 0), sx = Math.min(h * 1.12, (2 * half - gap * (all.length - 1)) / w);
-    if (sx < .17) return null;
-    let x = -(w * sx + gap * (all.length - 1)) / 2; const o = [];
-    for (const c of all) { if (c !== ' ') for (const q of strokes(c)) o.push(dens(q, .03).p.map(([a, b]) => [x + a * sx, y + b * h])); x += (c === ' ' ? .22 : LET[c][0]) * sx + gap; }
+    const half = Math.sqrt(Math.max(0, .86 ** 2 - Math.max(Math.abs(y), Math.abs(y + h)) ** 2)), was = look;
+    fine = false; look = 'caps';
+    const m = measure(all.join('')), sx = fill(m, 2 * half, h * 1.12);
+    look = was;
+    const ink = m.chars.reduce((q, { c, w }) => q + wide(c, w, sx), 0), gap = Math.min(.125, Math.max(.11, (2 * half - ink) / Math.max(1, m.n)));
+    if (sx < .135 || ink + gap * m.n > 2 * half + .03) return null;
+    let x = -(ink + gap * m.n) / 2; const o = [];
+    for (const { c, w } of m.chars) { const W = wide(c, w, sx); if (c !== ' ') for (const q of strokes(c)) o.push(dens(q, .03).p.map(([a, b]) => [x + a * W / w, y + b * h])); x += W + gap; }
     return o;
   }
   // Loose lines in table units, as drawn. Lines that touch become one part.
+  let wider = false;                     // rake lines further apart: a third less time, and the lines show
+  const quick = on => { wider = on; };
   const sketch = lines => rake({ items: walks(lines), lift: null, size: 1 });
   function rake({ items, lift, size }) {
     // A flat foot: the rows just under it bend down and pass at FLAT, or their sand buries it (seen on a real 2).
@@ -382,7 +430,7 @@ export const MSG = (() => {
     const visit = (h, at) => rows.push(at(h.x), ...h.w, at(h.x));
     for (let i = 0; i < 200; i++) { const a = Math.PI / 2 + TAU * i / 199; rows.push([Math.cos(a), Math.sin(a)]); }
     let dir = 1;
-    for (let v = .999; v > -1; v -= .021) {
+    for (let v = .999; v > -1; v -= wider && !lift ? .035 : .021) {
       const w = Math.sqrt(Math.max(1 - v * v, 1e-6)), here = [];
       const at = u => lift ? inside(u, bend(u, v) + lift(u, v) * Math.sqrt(Math.max(0, Math.min(1, (1 - Math.abs(u) / w) / .04)))) : [u, bend(u, v)];
       for (let i = todo.length; i--;) if (todo[i].y - UNDER >= v) { const [h] = todo.splice(i, 1); here.push(h); for (const [l, r] of h.feet) bends.push({ l, r, y: h.y }); }
@@ -501,5 +549,5 @@ export const MSG = (() => {
   }
   const rowsOf = p => p.map(([x, y]) => [(Math.atan2(y, x) + TAU) % TAU, Math.min(1, Math.hypot(x, y))]);
   const ahead = rows => rowsOf(lead(dens(rows.map(([a, r]) => [Math.cos(a) * r, Math.sin(a) * r]), .006).p, TRAIL));
-  return { row, ahead, loadFont, clean, path, sketch, sandPicture, liveSand, rowsOf, widestGap, sandCode: () => `const TRAIL=${TRAIL},BANK=${BANK},document={createElement:()=>new OffscreenCanvas(1,1)};${blur}\n${liveSand}` };
+  return { quick, row, ahead, loadFont, clean, path, sketch, sandPicture, liveSand, rowsOf, widestGap, sandCode: () => `const TRAIL=${TRAIL},BANK=${BANK},document={createElement:()=>new OffscreenCanvas(1,1)};${blur}\n${liveSand}` };
 })();

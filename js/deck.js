@@ -134,19 +134,21 @@ export class Deck extends EventTarget {
   // and the colour picked only the last matters, so that one is kept and sent after. The rest wait their turn.
   sending = null;
   #held = new Map();
+  #told = null;                               // after storing it tells its whole list, and does not listen until that is done
   async #afterStoring(bytes) {
     const topic = bytes[2], what = bytes[3];
     if (topic & ANSWER || topic === TOPIC.hello || topic === TOPIC.store || topic === TOPIC.page || topic === TOPIC.move && what === 3) return true;
     if (topic === TOPIC.move && [6, 7, 13].includes(what)) { this.#held.delete(what); this.#held.set(what, bytes); return false; }
-    await this.until(() => this.sending === null || !this.online, 900000);
+    await this.until(() => this.sending === null || !this.online, 900000); await this.#told;
     if (!this.online) throw new Error('The table is not connected.');
     return true;
   }
   #doneStoring() {
     this.sending = null;
+    const n = this.seen.slotsAll; this.#told = this.until(() => this.seen.slotsAll > n || !this.online, 1500).then(() => rest(200));
     const late = [...this.#held.values()]; this.#held.clear();
     for (const look of [...this.#hooks]) look();
-    (async () => { for (const m of late) if (this.online) await this.ask(m, 'kept until the upload was done').catch(() => {}); })();
+    (async () => { await this.#told; for (const m of late) if (this.online) await this.ask(m, 'kept until the upload was done').catch(() => {}); })();
   }
   // Something a person asked for: a stumble on the radio is worth another go.
   async ask(bytes, why, goes = 3) {

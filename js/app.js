@@ -9,11 +9,12 @@ import { LiveDraw, SLOTS } from './live.js';
 import { Deck } from './deck.js';
 import { patterns, use, freeNumber, OWN_FROM, OWN_TO, readSettings, writeSettings, bundle, unbundle, gone, linkedFile, linkFile, matchUp, SHARED } from './keep.js';
 import { SHAPES, drawShape, fromSVG, fromPhoto } from './shapes.js';
+import { photoLines, grooves } from './photo.js';
 import { MSG, effort } from './letters.js';
 import { trace, filling } from './trace.js';
 
 const MIN_PER = .142;                       // see drawMins
-const BUILD = '20270101-names1';
+const BUILD = '20270101-photo1';
 const $ = q => document.querySelector(q), $$ = q => [...document.querySelectorAll(q)];
 const sleep = ms => new Promise(ok => setTimeout(ok, ms));
 const count = n => n.toLocaleString();
@@ -1228,9 +1229,9 @@ function filterPatterns() {
     let n = 0;
     card.querySelectorAll('.tile').forEach(t => {
       const [also, alsoKey] = (t.dataset.also || '|').split('|');
-      const text = `${t.querySelector('.nm').textContent} ${t.dataset.slot || ''} ${also}`.toLowerCase();
+      const text = `${t.querySelector('.nm').textContent} ${t.dataset.slot || ''} ${also} ${t.dataset.group || ''}`.toLowerCase();
       const hit = text.includes(q) && (q !== '' || patTab !== 'fav' || t.querySelector('.heart').classList.contains('on') || hearts.has(alsoKey))
-        && (q !== '' || patTab !== 'new' || newGroup === 'All' || t.dataset.group === newGroup);
+        && (q !== '' || patTab !== 'new' || newGroup === 'All' || (newGroup === 'Just added' ? 'fresh' in t.dataset : t.dataset.group === newGroup));
       t.classList.toggle('hidden', !hit);
       if (hit) n++;
     });
@@ -1249,12 +1250,12 @@ $$('#patTabs .chip').forEach(b => b.addEventListener('click', () => {
   patTab = b.dataset.tab;
   $$('#patTabs .chip').forEach(x => x.classList.toggle('on', x === b));
   b.scrollIntoView({ inline: 'center', block: 'nearest' });
-  filterPatterns();
+  filterPatterns(); showAll();
 }));
 
 $$('.seeall').forEach(b => b.addEventListener('click', () => { $(`#patTabs .chip[data-tab=${b.dataset.go}]`).click(); window.scrollTo(0, 0); }));
 // One picture a day at the top, from the ones that come out best in real sand.
-const PICKS = ['temple-elephant', 'ram', 'spiral-shell', 'wild-horse', 'octopus', 'lotus-wheel', 'mountain-ram', 'fox', 'seahorse', 'lion', 'great-owl', 'sea-turtle', 'tiger', 'phoenix', 'golden-bloom', 'kaleidoscope-bold', 'tree-of-life', 'dragon', 'medusa', 'forest-king'];
+const PICKS = ['temple-elephant', 'mandala', 'ram', 'two-stones', 'spiral-shell', 'castle', 'wild-horse', 'octopus', 'snow-crystal', 'lotus-wheel', 'lighthouse', 'mountain-ram', 'hill-map', 'fox', 'guitar', 'seahorse', 'lion', 'whirling-square', 'great-owl', 'ringed-planet', 'sea-turtle', 'tiger', 'palm-island', 'phoenix', 'golden-bloom', 'night-cat', 'kaleidoscope-bold', 'tree-of-life', 'dragon', 'echo-of-a-heart', 'medusa', 'forest-king'];
 function showHero() {
   const now = new Date(), day = Math.floor((now - now.getTimezoneOffset() * 60000) / 864e5);
   const it = galItems?.find(x => x.id === PICKS[day % PICKS.length]);
@@ -2104,12 +2105,20 @@ async function showDiary() {
 function daySheet(d) {
   panel(dayText(d.id), body => {
     body.innerHTML = `<img alt="" id="dyPic" style="display:block;width:100%;max-height:46vh;object-fit:contain;border-radius:18px;margin-bottom:14px">
+      <button class="chip hidden" id="dyDeep" style="display:block;margin:0 auto 14px">Show the grooves</button>
       <label class="fld"><span>Name</span><input type="text" id="dyName" maxlength="60"></label>
       <label class="fld"><span>A few words</span><input type="text" id="dyNote" maxlength="200" placeholder="What was going on that day"></label>
       <button class="btn full" id="dyPhoto" style="margin-bottom:8px"></button>
       <button class="btn full hidden" id="dyPlay" style="margin-bottom:8px">Draw it again</button>
       <button class="btn ghost full danger" id="dyDel">Remove from the diary</button>`;
     const src = d.photo || d.img; $('#dyPic').classList.toggle('hidden', !src); if (src) $('#dyPic').src = src;
+    $('#dyDeep').classList.toggle('hidden', !d.photo);
+    let deep = null;                      // only shown, never kept: the photo itself stays as it was
+    $('#dyDeep').addEventListener('click', () => {
+      const on = $('#dyDeep').classList.toggle('on'), pic = $('#dyPic');
+      try { deep ||= grooves(pic).toDataURL('image/jpeg', .85); pic.src = on ? deep : d.photo; } catch { hint('That photo could not be worked on', true); }
+      $('#dyDeep').textContent = on ? 'Show the photo' : 'Show the grooves';
+    });
     $('#dyName').value = d.name; $('#dyNote').value = d.note || '';
     const save = async o => { Object.assign(d, o); await diaryTx('readwrite', st => st.put({ ...d, at: Date.now() })); showDiary(); };
     $('#dyName').addEventListener('change', e => save({ name: e.target.value.trim() || d.name }));
@@ -2412,7 +2421,7 @@ const CARDS = { generator: '#panelGenerator', gallery: '#panelGallery', message:
 const FILES = {
   file: ['Pattern file', 'Choose a .thr file', 'The usual kind for sand tables', '.thr,.txt,text/plain'],
   svg: ['Line drawing', 'Choose an SVG', 'Outlines come out best', '.svg,image/svg+xml'],
-  image: ['Photo', 'Choose a photo', 'Strong light and dark comes out best', 'image/*'],
+  image: ['Photo', 'Choose a photo', 'One clear subject, close up, comes out best', 'image/*'],
 };
 $$('#srcSeg button').forEach(b => b.addEventListener('click', () => {
   const src = b.dataset.src, file = FILES[src];
@@ -2428,7 +2437,7 @@ $$('#srcSeg button').forEach(b => b.addEventListener('click', () => {
   $('#photoKnobs').classList.toggle('hidden', src !== 'image');
   $('#linkRow').classList.toggle('hidden', work.source !== 'file');
   if (file) { [$('#fileTitle').textContent, $('#fileAsk').textContent, $('#fileHelp').textContent, $('#pickFile').accept] = file; $('#pickFile').value = ''; $('#fileSays').textContent = ''; $('#workName').value = ''; }
-  ({ generator: showKnobs, gallery: loadGallery, message: queueMessage, draw: drawChanged, logo: logoSoon })[src]?.();
+  ({ generator: showKnobs, gallery: loadGallery, message: queueMessage, draw: drawChanged, logo: logoSoon, image: () => { if (photo) photoAgain(); } })[src]?.();
   showTray(); showSize(); freeButtons();
 }));
 
@@ -2438,11 +2447,16 @@ let galItems = null;
 let galLoading = null;
 // Where each design belongs, and which ones are two versions of the same thing.
 const GROUPS = [
-  ['Animals', 'temple-elephant ram mountain-ram wild-horse fox lion tiger great-owl eagle peacock howling-wolf cat-and-moon two-swans butterfly dragonfly coiled-snake'],
-  ['Sea', 'spiral-shell octopus seahorse sea-turtle two-koi whale-tail nautilus great-wave beach-sunset tall-ship kraken'],
-  ['Flowers', 'lotus-wheel golden-bloom sunflower tree-of-life'],
-  ['Patterns', 'kaleidoscope celtic-wreath labyrinth vortex trefoil-knot linked-hearts yin-yang'],
-  ['Legends', 'dragon phoenix medusa forest-king skull giant-eye crescent-moon chess-knight hot-air-balloon feather'],
+  ['Animals', 'temple-elephant ram mountain-ram wild-horse fox lion tiger great-owl night-owl eagle peacock hummingbird howling-wolf bear sleeping-fox rubber-duck frog elephant-and-balloon cat-and-moon night-cat two-swans penguin dinosaur butterfly dragonfly bumblebee coiled-snake'],
+  ['Sea', 'spiral-shell octopus seahorse sea-turtle little-turtle two-koi whale-tail dolphin crab jellyfish nautilus great-wave surf beach-sunset tall-ship sailboat lighthouse anchor kraken'],
+  ['Flowers', 'rose blossom lotus-wheel golden-bloom sunflower tree-of-life bonsai'],
+  ['Love', 'love-tree two-birds linked-hearts forever echo-of-a-heart heartbeat'],
+  ['Patterns', 'mandala kaleidoscope celtic-wreath labyrinth vortex pinwheel whirling-square whirling-triangle two-stones hill-map silk woven-petals triangles-in-triangles flowsnake trefoil-knot yin-yang'],
+  ['Places', 'skyline castle volcano mountain-lake palm-island campsite desert-cactus moonlit-dunes balanced-stones mushroom-house'],
+  ['Sky', 'sun-and-moon rocket astronaut ringed-planet crescent-moon hot-air-balloon paper-plane good-morning-sun'],
+  ['Seasons', 'maple-leaf snow-crystal snowman christmas-tree pumpkin'],
+  ['Things', 'guitar music steam-train old-car bicycle hourglass hockey pineapple chess-king chess-queen chess-knight coffee-cup compass-rose giant-eye feather'],
+  ['Legends', 'dragon phoenix medusa forest-king skull'],
 ].map(([n, ids]) => [n, ids.split(' ')]);
 const BOLD_OF = { 'temple-elephant': 'elephant-bold', 'great-owl': 'owl-bold' };
 const boldOf = it => galItems?.find(x => x.id === (BOLD_OF[it.id] || `${it.id}-bold`)) || null;
@@ -2459,14 +2473,15 @@ function renderNew() {
     for (const it of list) {
       const t = galTile(it, viewDesign), b = boldOf(it);
       t.dataset.group = name;
+      if (it.group === '2027') { t.dataset.fresh = ''; t.querySelector('.id').textContent = `New, ${minsOf(it)} min`; }
       if (b) { t.dataset.also = `${b.name}|g:${b.id}`; t.querySelector('.id').textContent = `${it.minutes} min, 2 versions`; }
       kids.push(t);
     }
   }
   $('#newGrid').replaceChildren(...kids);
-  $('#newGroups').replaceChildren(...['All', ...lists.map(l => l[0])].map(n => {
+  $('#newGroups').replaceChildren(...['All', 'Just added', ...lists.map(l => l[0])].map(n => {
     const b = document.createElement('button'); b.className = 'chip'; b.textContent = n; b.classList.toggle('on', n === newGroup);
-    b.addEventListener('click', () => { newGroup = n; $$('#newGroups .chip').forEach(x => x.classList.toggle('on', x === b)); filterPatterns(); }); return b;
+    b.addEventListener('click', () => { newGroup = n; $$('#newGroups .chip').forEach(x => x.classList.toggle('on', x === b)); filterPatterns(); showAll(); }); return b;
   }));
   $('#newInfo').textContent = 'Tap one to see it large. Some come in two versions, detailed and bold.';
 }
@@ -2541,6 +2556,16 @@ $('#btnWriteMsg').addEventListener('click', () => { go('studio'); $('#srcSeg but
 // ---- draw. Lines are kept in table units, radius 1, y up.
 const pad = $('#drawPad'), PAD = 720;
 let lines = [], live = null, drawSym = 1, drawBack = null, drawItem = null;
+let steps = [], rub = null;               // what the drawing was before each change, and whether a finger takes lines away
+const step = () => { steps.push(lines.slice()); if (steps.length > 80) steps.shift(); };
+function rubbing(on) { rub = on ? { down: null } : null; $('#btnDrawRub').classList.toggle('on', !!on); $('#btnDrawRub').setAttribute('aria-pressed', !!on); $('#btnDrawRub').textContent = on ? 'Done' : 'Rub out'; if (on) $('#drawNote').textContent = 'Tap a line to take it away.'; }
+function rubAt([x, y]) {
+  let best = .07, hit = -1;
+  lines.forEach((l, i) => { for (const c of drawCopies(l)) for (const q of c) { const d = Math.hypot(q[0] - x, q[1] - y); if (d < best) { best = d; hit = i; } } });
+  if (hit < 0) return;
+  if (!rub.took) { step(); rub.took = true; }
+  lines = lines.filter((_, i) => i !== hit); drawChanged(); if (lines.length) $('#drawNote').textContent = 'Tap a line to take it away.'; else rubbing(false);
+}
 const LIMIT = .92;                        // keeps the groove off the rim
 function drawCopies(line) {
   const turn = (p, a) => [p[0] * Math.cos(a) - p[1] * Math.sin(a), p[0] * Math.sin(a) + p[1] * Math.cos(a)];
@@ -2561,11 +2586,19 @@ function paintPad() {
     if (c.length === 1) g.lineTo((c[0][0] + 1) * PAD / 2 + .1, (1 - c[0][1]) * PAD / 2);
     g.stroke();
   }
+  if (liveBall) paintBall(g);
+}
+function paintBall(g) {
+  const [x, y] = liveBall, X = (x + 1) * PAD / 2, Y = (1 - y) * PAD / 2, R = .04 * PAD / 2, f = g.createRadialGradient(X - R * .35, Y - R * .4, R * .1, X, Y, R);
+  f.addColorStop(0, '#fff'); f.addColorStop(.45, '#b9c4c6'); f.addColorStop(1, '#46545a');
+  g.save(); g.shadowColor = 'rgba(0,0,0,.5)'; g.shadowBlur = R; g.fillStyle = f; g.beginPath(); g.arc(X, Y, R, 0, 7); g.fill(); g.restore();
+  g.strokeStyle = 'rgba(20,60,60,.55)'; g.lineWidth = 3; g.beginPath(); g.arc(X, Y, R * 2, 0, 7); g.stroke();
 }
 // Any change to the drawing makes the last result out of date.
 function drawChanged() {
   drawItem = null; work.rows = null; work.points = null; work.img = null; work.design = null;
-  ['#btnDrawUndo', '#btnDrawClear', '#btnDrawShow'].forEach(id => { $(id).disabled = !lines.length; });
+  ['#btnDrawRub', '#btnDrawClear', '#btnDrawShow'].forEach(id => { $(id).disabled = !lines.length; });
+  $('#btnDrawUndo').disabled = !steps.length;
   $('#drawPic').classList.add('hidden'); $('#btnDrawSave').classList.add('hidden');
   $('#drawNote').textContent = 'Simple shapes with some space between the lines come out best.';
   freeButtons(); paintPad();
@@ -2579,11 +2612,13 @@ pad.addEventListener('pointerdown', e => {
   if (live || (work.busy && !liveRun?.on)) return;         // one finger at a time
   e.preventDefault();
   pad.setPointerCapture(e.pointerId);
+  if (rub && !liveRun?.on) { rub.down = e.pointerId; rub.took = false; rubAt(padPoint(e)); return; }
   live = { id: e.pointerId, sym: drawSym, p: [padPoint(e)] };
-  if (liveRun?.on) liveRun.lift(live.p[0]);
+  if (liveRun?.on) { liveRun.lift(live.p[0]); liveBall = null; }
   paintPad();
 });
 pad.addEventListener('pointermove', e => {
+  if (rub?.down === e.pointerId) { rubAt(padPoint(e)); return; }
   if (!live || e.pointerId !== live.id) return;
   for (const ev of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) {
     const q = padPoint(ev), l = live.p[live.p.length - 1];
@@ -2592,6 +2627,7 @@ pad.addEventListener('pointermove', e => {
   paintPad();
 });
 const padUp = e => {
+  if (rub?.down === e.pointerId) { rub.down = null; return; }
   if (!live || e.pointerId !== live.id) return;
   let p = live.p;
   // A tap is a dot, drawn as a tiny ring so the ball leaves a proper dimple.
@@ -2608,14 +2644,22 @@ const padUp = e => {
   // Ends that nearly meet are meant to: close the shape.
   const a = p[0], z = p[p.length - 1], long = p.length > 25;
   if (long && Math.hypot(a[0] - z[0], a[1] - z[1]) < .07) p.push([...a]);
-  lines.push({ sym: live.sym, p });
+  step(); lines = [...lines, { sym: live.sym, p }];
   live = null;
   drawChanged();
 };
 pad.addEventListener('pointerup', padUp);
 pad.addEventListener('pointercancel', padUp);
 // ---- live drawing (experimental): the table follows the finger a few seconds behind
-let liveRun = null;
+let liveRun = null, liveBall = null;
+// Where the ball is now, worked out from how far the table says it has come, or null when the picture is not known here.
+function ballAt() {
+  const s = deck.now; if (!s?.id) return null;
+  if (SLOTS.includes(s.id)) return liveRun?.pts.at(-1) || null;
+  const rec = known(s.id); if (!rec?.geometry) return null;
+  const p = pathOf(rec), far = s.done >= 9950 ? 1 : Math.max(0, (s.done || 0) / 10000 - p.behind); let i = p.at.length - 1; while (i > 0 && p.at[i] > far) i--;
+  return [p.xy[i * 2], p.xy[i * 2 + 1]];
+}
 $('#btnLive').addEventListener('click', async () => {
   const btn = $('#btnLive'), note = $('#liveNote');
   if (liveRun?.on) {
@@ -2628,30 +2672,28 @@ $('#btnLive').addEventListener('click', async () => {
   liveRun = new LiveDraw(deck, lay, (what, v) => {
     if (what === 'piece') note.textContent = `Drawing live. ${v} piece${v === 1 ? '' : 's'} sent so far. Keep going, or press Stop.`;
     if (what === 'end') {
-      work.busy = false; freeButtons(); if (deck.online) keep({ liveOn: null });
+      work.busy = false; liveBall = null; paintPad(); freeButtons(); if (deck.online) keep({ liveOn: null });
       btn.disabled = false; btn.textContent = 'Draw live on the table (experimental)';
       note.textContent = v ? `Live drawing stopped: ${v.message}` : 'Live drawing finished. The table is back to its usual settings.';
       if (v) hint(v.message, true);
     }
   });
-  lines = []; $('#drawSym button[data-n="1"]').click(); drawChanged();      // one line only: no repeats while live
+  lines = []; steps = []; rubbing(false); $('#drawSym button[data-n="1"]').click(); drawChanged();      // one line only: no repeats while live
   work.busy = true; freeButtons();
+  // The ball waits where it is, so that the dot on the pad stays true.
+  if (deck.now?.motion === 1) { await deck.playPause().catch(() => {}); await deck.until(() => deck.now?.motion !== 1, 3000); }
+  liveBall = ballAt(); paintPad();
   keep({ liveOn: { carryOn: deck.now?.carryOn !== false }, lastSlot: 0 });
   try {
     await liveRun.start();
     btn.textContent = 'Stop live drawing';
-    note.textContent = 'Live. Draw on the pad above. The table starts after about 6 seconds.';
-  } catch (e) { hint(e.message, true); liveRun = null; work.busy = false; freeButtons(); keep({ liveOn: null }); }
+    note.textContent = `Live. Draw on the pad above. The table starts after about 6 seconds.${liveBall ? ' The silver ball shows where the real one is: start there and there is no stray line.' : ''}`;
+  } catch (e) { hint(e.message, true); liveRun = null; liveBall = null; paintPad(); work.busy = false; freeButtons(); keep({ liveOn: null }); }
 });
-$('#btnDrawUndo').addEventListener('click', () => { lines.pop(); drawChanged(); });
-let cleared = null;
-$('#btnDrawClear').addEventListener('click', () => {
-  const old = cleared = lines;
-  lines = []; drawChanged();
-  // Undo brings a cleared drawing back until something new is drawn.
-  $('#btnDrawUndo').disabled = false;
-  $('#btnDrawUndo').addEventListener('click', e => { if (!lines.length && cleared === old) { e.stopImmediatePropagation(); lines = old; cleared = null; drawChanged(); } }, { once: true, capture: true });
-});
+// Undo goes back through everything done to the drawing: lines drawn, rubbed out or cleared.
+$('#btnDrawUndo').addEventListener('click', () => { if (steps.length) lines = steps.pop(); drawChanged(); });
+$('#btnDrawClear').addEventListener('click', () => { step(); lines = []; $('#workName').value = ''; drawChanged(); });
+$('#btnDrawRub').addEventListener('click', () => rubbing(!rub));
 $$('#drawSym button').forEach(b => b.addEventListener('click', () => {
   drawSym = Number(b.dataset.n);
   $$('#drawSym button').forEach(x => x.classList.toggle('on', x === b));
@@ -2682,10 +2724,10 @@ $('#btnDrawShow').addEventListener('click', async () => {
     const length = all.reduce((t, p) => t + p.reduce((s, q, i) => i ? s + Math.hypot(q[0] - p[i - 1][0], q[1] - p[i - 1][1]) : 0, 0), 0);
     if (length > 60) { note.textContent = 'That is too much for one drawing. Undo a few lines and try again.'; return; }
     const { p, T } = MSG.sketch(all), pic = MSG.sandPicture(p, 420), rows = MSG.rowsOf(p), minutes = Math.round(T * MIN_PER);
-    const typed = $('#workName').value.trim(), name = work.source === 'draw' && /^Drawing /.test(typed) ? typed : `Drawing ${new Date().toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}`;
+    const typed = $('#workName').value.trim(), name = typed && work.source === 'draw' ? typed : `Drawing ${new Date().toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })}`;
     $('#drawPic').getContext('2d').drawImage(pic, 0, 0);
     $('#drawPic').classList.remove('hidden');
-    drawItem = { id: `draw-${Date.now().toString(36)}`, made: Date.now(), name, minutes, timed: 2, img: pic.toDataURL('image/jpeg', .85),
+    drawItem = { id: `draw-${Date.now().toString(36)}`, made: Date.now(), name, minutes, timed: 2, strokes: lines.map(l => ({ sym: l.sym, p: l.p.map(q => q.map(v => +v.toFixed(3))) })), img: pic.toDataURL('image/jpeg', .85),
       thr: rows.map(([t, r]) => `${t.toFixed(4)} ${r.toFixed(4)}`).join('\n') };
     work.rows = rows; work.sniff = null; work.sourceName = name; work.img = drawItem.img; work.design = `m:${drawItem.id}`;
     $('#workName').value = name;
@@ -2750,7 +2792,7 @@ function logoTrace() {                    // find the lines again; what was tapp
 function logoSoon() {
   clearTimeout(logoTimer); const mine = ++logoTurn;
   work.rows = null; work.points = null; if (work.source === 'logo') freeButtons();
-  if (!logoSeen().length) { $('#logoPic').classList.add('hidden'); $('#btnLogoSave').classList.add('hidden'); $('#logoNote').textContent = ''; return; }
+  if (!logoSeen().length) { $('#logoPic').classList.add('hidden'); $('#btnLogoSave').classList.add('hidden'); $('#btnLogoDraw').classList.add('hidden'); $('#logoNote').textContent = ''; return; }
   $('#logoNote').textContent = 'Raking\u2026';
   logoTimer = setTimeout(async () => {
     await sleep(20); if (mine !== logoTurn || work.source !== 'logo') return;
@@ -2761,7 +2803,7 @@ function logoSoon() {
       Object.assign(work, { rows, sniff: null, sourceName: name, img: logoItem.img, design: `m:${logoItem.id}` });
       if (!$('#workName').value.trim()) $('#workName').value = name;
       $('#logoNote').textContent = `About ${minutes} minutes.${logo.tooLong ? ' Those words are too long to read in sand, so they are left out. Try fewer.' : ''}`;
-      $('#btnLogoSave').classList.remove('hidden'); $('#btnLogoSave').disabled = false;
+      $('#btnLogoSave').classList.remove('hidden'); $('#btnLogoDraw').classList.remove('hidden'); $('#btnLogoSave').disabled = false;
       build();
     } catch { $('#logoNote').textContent = 'Could not turn that into a pattern. Try removing a few lines.'; }
   }, 350);
@@ -2861,13 +2903,13 @@ async function makeMessage() {
     const rows = MSG.rowsOf(p), name = text.replace(/\s+/g, ' ').slice(0, 40), minutes = Math.round(T * MIN_PER);
     // Same words in the same style replace the earlier copy instead of piling up.
     const key = [...`${Object.values(o).join('|')}|${text}`].reduce((h, c) => (h * 31 + c.codePointAt(0)) >>> 0, 7);
-    msgItem = { id: `msg-${key.toString(36)}`, made: Date.now(), name, minutes, timed: 2, img: pic.toDataURL('image/jpeg', .85),
+    msgItem = { id: `msg-${key.toString(36)}`, made: Date.now(), name, minutes, timed: 2, text, style: o, img: pic.toDataURL('image/jpeg', .85),
       thr: rows.map(([t, r]) => `${t.toFixed(4)} ${r.toFixed(4)}`).join('\n') };
     work.rows = rows; work.sniff = null; work.sourceName = name; work.img = msgItem.img; work.design = `m:${msgItem.id}`;
     $('#workName').value = name;
     nextSpot();
-    $('#msgNote').textContent = `About ${minutes} minutes.` + (size < (fine ? .20 : .16) ? ' This will not be readable in sand. Use shorter words, or fewer of them.'
-      : size < (fine ? .30 : o.look === 'small' ? .30 : .24) ? ' These letters are small and may be hard to read in sand. Fewer or shorter words come out clearer.' : '')
+    $('#msgNote').textContent = `About ${minutes} minutes.` + (size < (fine ? .20 : o.look === 'small' ? .13 : .115) ? ' This will not be readable in sand. Use shorter words, or fewer of them.'
+      : size < (fine ? .30 : o.look === 'small' ? .18 : .165) ? ' These letters are small and may be hard to read in sand. Fewer or shorter words come out clearer.' : '')
       + (missing.length ? ` Left out: ${missing.join(' ')}` : '');
     $('#btnMsgSave').disabled = false;
     build();
@@ -2912,7 +2954,7 @@ function slotFor(key, name) {
 let vTile = null;
 const closeViewer = () => { $('#viewer').classList.add('hidden'); vTile = null; };
 function openViewer(tile, { name, img, info, heart, label, ready, play, more }) {
-  $('#vAlt').classList.add('hidden');
+  $('#vAlt').classList.add('hidden'); $('#vPace').classList.add('hidden');
   vTile = tile;
   $('#vImg').src = img; $('#vImg').alt = name;
   $('#vName').textContent = name; $('#vInfo').textContent = info;
@@ -2942,9 +2984,11 @@ $('#vClose').addEventListener('click', closeViewer);
 function viewDesign(it, tile) {
   const key = (it.thr ? 'm:' : 'g:') + it.id, there = slotFor(key, it.name), ready = deck.online && !work.busy;
   openViewer(tile, { name: it.name, img: it.img || `./gallery/${it.id}.jpg`, heart: key, ready,
-    info: `About ${it.minutes} minutes at full speed. Clears the sand first.`,
+    info: `About ${minsOf(it)} minutes at full speed. Clears the sand first.`,
     label: work.busy ? 'Upload running' : !ready ? 'Not connected' : there ? 'Play' : 'Upload and play',
     play: () => there ? playSlot(there) : useDesign(it, true), more: () => designSheet(it) });
+  $('#vPace').classList.toggle('hidden', !it.lines || !!there);
+  [...$('#vPace').children].forEach((b, i) => { b.classList.toggle('on', !!settings.quick === !!i); b.onclick = () => { setQuick(!!i); renderNew(); filterPatterns(); viewDesign(it, $(`#newGrid [data-gal="${it.id}"]`) || tile); }; });
   const base = it.thr ? null : galItems?.find(x => boldOf(x) === it) || (boldOf(it) ? it : null);
   if (!base) return;
   $('#vAlt').classList.remove('hidden');
@@ -2967,7 +3011,10 @@ async function leftToSend() {
   let mine = [];
   try { mine = await mineTx('readonly', st => st.getAll()); } catch { /* none */ }
   if (!await loadGallery()) return null;
-  return [...galItems.map(it => ['g:' + it.id, it]), ...mine.map(it => ['m:' + it.id, it])].filter(([key, it]) => !slotFor(key, it.name));
+  // With a group chosen, only that group goes.
+  const some = newGroup !== 'All' && patTab === 'new', ids = GROUPS.find(g => g[0] === newGroup)?.[1];
+  const inGroup = it => newGroup === 'Just added' ? it.group === '2027' : ids ? ids.includes(it.id) : !GROUPS.some(g => g[1].includes(it.id)) && !/-bold$/.test(it.id);
+  return [...galItems.filter(it => !some || inGroup(it)).map(it => ['g:' + it.id, it]), ...(some ? [] : mine).map(it => ['m:' + it.id, it])].filter(([key, it]) => !slotFor(key, it.name));
 }
 async function showAll() {
   if (allRun) return;
@@ -2982,8 +3029,8 @@ async function showAll() {
     return;
   }
   btn.disabled = !deck.online || !left.length || work.busy;
-  btn.textContent = !deck.online ? 'Connect to put them all on the table' : left.length > 1 ? `Put all ${left.length} on the table` : left.length ? `Put “${left[0][1].name}” on the table` : 'Everything is on your table \u2713';
-  $('#allNote').textContent = left.length && deck.online ? `Do it once and they start straight away from then on. Takes about ${Math.max(1, Math.round(left.length * 24 / 60))} minutes, best while nothing is drawing.` : '';
+  btn.textContent = !deck.online ? 'Connect to put them all on the table' : left.length > 1 ? `Put ${newGroup !== 'All' && patTab === 'new' ? 'these' : 'all'} ${left.length} on the table` : left.length ? `Put “${left[0][1].name}” on the table` : 'Everything is on your table \u2713';
+  $('#allNote').textContent = left.length && deck.online ? `Do it once and they start straight away from then on. Takes about ${Math.max(1, Math.round(left.reduce((n, x) => n + (x[1].points || 15000) / 275 + 2, 0) / 60))} minutes, best while nothing is drawing.` : '';
 }
 $('#btnAll').addEventListener('click', async () => {
   const btn = $('#btnAll'), note = $('#allNote'), bar = $('#allBar');
@@ -3039,7 +3086,7 @@ function designSheet(it) {
   panel(it.name, body => {
     body.innerHTML = '<img alt="" style="display:block;width:100%;max-width:340px;margin:0 auto 12px;border-radius:14px"><div class="note" style="margin-bottom:14px"></div><button class="btn primary full" style="margin-bottom:8px"></button><button class="btn ghost full">Just open it in Studio</button>';
     body.querySelector('img').src = it.img || `./gallery/${it.id}.jpg`;
-    body.querySelector('.note').textContent = `Takes about ${it.minutes} minutes and clears whatever is on the sand now. It stays in the sand when it is done.`;
+    body.querySelector('.note').textContent = `Takes about ${minsOf(it)} minutes and clears whatever is on the sand now. It stays in the sand when it is done.`;
     const [go, open] = body.querySelectorAll('button');
     const ready = deck.online && !work.busy;
     // Already uploaded: play that copy rather than filling another slot.
@@ -3050,6 +3097,12 @@ function designSheet(it) {
     go.addEventListener('click', () => { shut(); if (there) playSlot(there); else useDesign(it, true); });
     open.disabled = work.busy;
     open.addEventListener('click', () => { shut(); useDesign(it, false); });
+    if (/^msg-/.test(it.id) || Array.isArray(it.strokes)) {
+      const change = make('button', { className: 'btn ghost full', textContent: Array.isArray(it.strokes) ? 'Change this drawing' : it.text ? 'Change the words' : 'Write it again with the newest letters' });
+      change.style.marginTop = '8px';
+      change.addEventListener('click', () => { shut(); changeIt(it); });
+      body.appendChild(change);
+    }
     if (it.thr) {
       const rm = document.createElement('button');
       rm.className = 'btn ghost full danger';
@@ -3061,6 +3114,18 @@ function designSheet(it) {
   });
 }
 
+// Opens what you made where you made it, to change it. Messages from before this was kept only have their name.
+function changeIt(it) {
+  go('studio');
+  if (Array.isArray(it.strokes)) {
+    $('#srcSeg button[data-src=draw]').click(); $('#drawSym button[data-n="1"]').click(); drawBack = null; $('#btnDrawPhoto').textContent = 'Trace a photo';
+    steps = []; rubbing(false); lines = it.strokes.filter(l => Array.isArray(l?.p) && l.p.length).map(l => ({ sym: [1, 2, 4, 6].includes(l.sym) ? l.sym : 1, p: l.p })); drawChanged(); scrollTo(0, 0); return;
+  }
+  $('#srcSeg button[data-src=message]').click();
+  const s = it.style;
+  if (s) for (const [id, v] of [['#msgStyle', s.fine ? 'fine' : 'bold'], ['#msgFont', s.look], ['#msgShape', s.shape], ['#msgHearts', s.shapeStyle], ['#msgBorder', s.border]]) $$(`${id} button`).find(b => b.dataset.style === v)?.click();
+  $('#msgText').value = String(it.text || it.name); queueMessage(); scrollTo(0, 0);
+}
 async function useDesign(it, play) {
   go('studio');
   $('#srcSeg button[data-src=gallery]').click();
@@ -3097,13 +3162,52 @@ async function pickGallery(it, tile) {
     return null;
   }
 }
-async function designText(it) { const got = await fetch(`./gallery/${it.id}.thr`); if (!got.ok) throw new Error(`${it.name} did not download`); return got.text(); }
+// The newer designs are kept as their lines and raked here, so they can be had in the quicker way too.
+async function designText(it) {
+  const got = await fetch(`./gallery/${it.id}.${it.lines ? 'json' : 'thr'}`); if (!got.ok) throw new Error(`${it.name} did not download`);
+  if (!it.lines) return got.text();
+  const lines = (await got.json()).flatMap(l => typeof l[0] === 'string' ? MSG.row(...l) || [] : [l]);
+  return MSG.rowsOf(MSG.sketch(lines).p).map(([t, r]) => `${t.toFixed(5)} ${r.toFixed(5)}`).join('\n');
+}
+const minsOf = it => it.lines && settings.quick ? Math.round(it.minutes * .67) : it.minutes;
 const pickFile = $('#pickFile'), fileSpot = $('#fileSpot');
 fileSpot.addEventListener('click', () => pickFile.click());
 for (const [what, over] of [['dragenter', true], ['dragover', true], ['dragleave', false], ['drop', false]]) fileSpot.addEventListener(what, e => { e.preventDefault(); fileSpot.classList.toggle('over', over); });
 fileSpot.addEventListener('drop', e => openFile(e.dataTransfer.files[0]));
 pickFile.addEventListener('change', () => openFile(pickFile.files[0]));
-let lastPhoto = null;
+// The photo being turned into sand: the picture, which part of it fills the table, and the lines found in it.
+let photo = null, photoSoon = 0;
+const photoPad = $('#photoPad'), shaded = () => $('#photoStyle .on').dataset.style === 'shade';
+async function takePhoto(file) {
+  const bmp = await createImageBitmap(file), k = Math.min(1, 1200 / Math.max(bmp.width, bmp.height)), c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(bmp.width * k)); c.height = Math.max(1, Math.round(bmp.height * k));
+  const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.imageSmoothingQuality = 'high'; g.drawImage(bmp, 0, 0, c.width, c.height);
+  photo = { file, pic: c, at: [0, 0], zoom: 1, lines: [] };
+  $('#photoZoom').value = 100; $('#photoZoomVal').textContent = '100%';
+}
+function photoCut(Z) {                    // the part inside the circle, as a square picture
+  const c = document.createElement('canvas'), { pic, at, zoom } = photo, k = Z / Math.min(pic.width, pic.height) * zoom; c.width = c.height = Z;
+  const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, Z, Z); g.imageSmoothingQuality = 'high';
+  g.drawImage(pic, Z / 2 - pic.width * k / 2 - at[0] * Z / 2, Z / 2 - pic.height * k / 2 + at[1] * Z / 2, pic.width * k, pic.height * k);
+  return c;
+}
+function paintPhoto() {
+  $('#photoWork').classList.toggle('hidden', !photo); $('#btnPhotoDraw').classList.toggle('hidden', !photo?.lines.length);
+  if (!photo) return;
+  const g = photoPad.getContext('2d'), Z = photoPad.width, soft = photo.lines.length && !shaded();
+  g.drawImage(photoCut(Z), 0, 0); if (!soft) return;
+  g.fillStyle = 'rgba(232,222,198,.5)'; g.fillRect(0, 0, Z, Z);
+  g.strokeStyle = 'rgb(44,36,24)'; g.lineWidth = .07 * Z / 2; g.lineCap = g.lineJoin = 'round';
+  for (const l of photo.lines) { g.beginPath(); l.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo']((x + 1) * Z / 2, (1 - y) * Z / 2)); g.stroke(); }
+}
+async function photoRows() {
+  photo.lines = []; paintPhoto(); await sleep(20);
+  if (shaded()) return fromPhoto(photoCut(600), { lines: +$('#imgTurns').value, depth: +$('#imgAmp').value / 100, flip: $('#swInvert').classList.contains('on') });
+  const found = photoLines(photo.pic, { detail: $('#photoDetail').value / 100, zoom: photo.zoom, at: photo.at });
+  if (!found.length) throw new Error('No clear lines in that part of the photo. Try more detail, or Shading.');
+  photo.lines = found; paintPhoto();
+  return MSG.rowsOf(MSG.sketch(found).p);
+}
 // ---- a pattern file from a link: pasted, or in the address as #add=https://...
 async function openLink(words) {
   let url;
@@ -3142,7 +3246,7 @@ async function openFile(file, again = false) {
   await sleep(20);                                 // let that show before the heavy part
   try {
     let rows, laid = null;
-    if (src === 'image') { lastPhoto = file; rows = await fromPhoto(file, { lines: +$('#imgTurns').value, depth: +$('#imgAmp').value / 100, flip: $('#swInvert').classList.contains('on') }); }
+    if (src === 'image') { if (!again) await takePhoto(file); rows = await photoRows(); }
     else if (src === 'svg') rows = MSG.ahead(fromSVG(await file.text()));
     else { const t = readTrack(await file.text()); if (!t.rows.length) throw new Error('There is no pattern in that file'); if (t.ready) laid = { points: t.rows, was: { turn: 0, mirror: false } }; else rows = t.rows; }
     if (mine !== galPick) return;                  // something else was chosen meanwhile
@@ -3152,10 +3256,42 @@ async function openFile(file, again = false) {
     buildSoon();
   } catch (e) { if (mine !== galPick) return; work.rows = work.points = work.laid = null; says(''); oops(e); showTray(); freeButtons(); }
 }
-const photoAgain = () => { if (work.source === 'image' && lastPhoto) openFile(lastPhoto, true); };
+const photoAgain = () => { clearTimeout(photoSoon); photoSoon = setTimeout(() => { if (work.source === 'image' && photo) openFile(photo.file, true); }, 250); };
+$$('#photoStyle button').forEach(b => b.addEventListener('click', () => {
+  $$('#photoStyle button').forEach(x => x.classList.toggle('on', x === b));
+  $('#photoLineKnobs').classList.toggle('hidden', shaded()); $('#photoShadeKnobs').classList.toggle('hidden', !shaded()); photoAgain();
+}));
+onSlide('#photoDetail', '#photoDetailVal', percent, photoAgain);
+const photoMoved = () => {                // never so far that the photo leaves the middle of the circle
+  const { pic, at } = photo, s = Math.min(pic.width, pic.height); [pic.width, pic.height].forEach((n, i) => { const most = n / s * photo.zoom; at[i] = Math.max(-most, Math.min(most, at[i])); });
+  photo.lines = []; paintPhoto(); photoAgain();
+};
+const photoTo = z => { const was = photo.zoom; photo.zoom = Math.max(.6, Math.min(4, z)); photo.at = photo.at.map(v => v * photo.zoom / was); photoMoved(); };
+onSlide('#photoZoom', '#photoZoomVal', percent, v => { if (photo) photoTo(v / 100); });
+const showZoom = () => { $('#photoZoom').value = photo.zoom * 100; $('#photoZoomVal').textContent = percent(photo.zoom * 100); };
+const touching = new Map();
+photoPad.addEventListener('pointerdown', e => { e.preventDefault(); photoPad.setPointerCapture(e.pointerId); touching.set(e.pointerId, [e.clientX, e.clientY]); });
+photoPad.addEventListener('pointermove', e => {
+  const was = touching.get(e.pointerId); if (!was || !photo) return;
+  const now = [e.clientX, e.clientY], half = photoPad.clientWidth / 2, other = [...touching].find(([id]) => id !== e.pointerId)?.[1], n = touching.size;
+  const far = other && Math.hypot(was[0] - other[0], was[1] - other[1]), wide = other && Math.hypot(now[0] - other[0], now[1] - other[1]);
+  touching.set(e.pointerId, now);
+  photo.at = [photo.at[0] - (now[0] - was[0]) / half / n, photo.at[1] + (now[1] - was[1]) / half / n];
+  if (far > 20 && wide > 20) { photoTo(photo.zoom * wide / far); showZoom(); } else photoMoved();
+});
+for (const up of ['pointerup', 'pointercancel']) photoPad.addEventListener(up, e => touching.delete(e.pointerId));
+photoPad.addEventListener('wheel', e => { if (!photo) return; e.preventDefault(); photoTo(photo.zoom * Math.exp(-e.deltaY / 600)); showZoom(); }, { passive: false });
+// Lines found in a photo or logo go to the drawing pad, to add to or take away from.
+function toPad(found, back, name) {
+  $('#srcSeg button[data-src=draw]').click(); $('#drawSym button[data-n="1"]').click();
+  steps = []; rubbing(false); lines = found.map(p => ({ sym: 1, p })); drawBack = back; $('#btnDrawPhoto').textContent = back ? 'Remove photo' : 'Trace a photo'; drawChanged();
+  if (name) $('#workName').value = name; $('#drawPad').scrollIntoView({ block: 'center' });
+}
+$('#btnPhotoDraw').addEventListener('click', () => toPad(photo.lines, photoCut(PAD), photo.file.name.replace(/\.\w+$/, '').slice(0, 40)));
+$('#btnLogoDraw').addEventListener('click', () => toPad(logoSeen(), null, logo.name));
 onSlide('#imgTurns', '#imgTurnsVal', String, photoAgain);
 onSlide('#imgAmp', '#imgAmpVal', percent, photoAgain);
-onFlip($('#swInvert'), false, photoAgain);
+onFlip($('#swInvert'), false, photoAgain); paintPhoto();
 
 // ---- how it lies on the table
 const degrees = v => `${v}\u00b0`;
@@ -3288,7 +3424,8 @@ function sandOf(points, settings, size = 420) {
   return sand.render();
 }
 
-function freeButtons() { showPulse(); for (const id of ['#btnUpload', '#btnUploadStart']) $(id).disabled = !deck.online || work.busy || !work.points?.length; for (const id of ['#sendCard', '#sendTurn']) $(id).classList.toggle('hidden', !work.points?.length && !work.busy); }
+function raked() { return ['message', 'draw', 'logo'].includes(work.source) || work.source === 'image' && $('#photoStyle .on').dataset.style !== 'shade'; }
+function freeButtons() { showPulse(); $('#quickRow').classList.toggle('hidden', !raked()); for (const id of ['#btnUpload', '#btnUploadStart']) $(id).disabled = !deck.online || work.busy || !work.points?.length; for (const id of ['#sendCard', '#sendTurn']) $(id).classList.toggle('hidden', !work.points?.length && !work.busy); }
 // A free number, worked out again when the table tells what it holds, unless one was chosen by hand.
 let ownSpot = false;
 function nextSpot() { ownSpot = false; const n = freeNumber(deck.slots, shelf.map(q => q.slot)); if (n) $('#workSlot').value = n; return n; }
@@ -3312,6 +3449,7 @@ async function sendWork(thenPlay) {
   if (!ownSpot) nextSpot();
   const slot = Math.round(+$('#workSlot').value);
   if (!(slot >= 1 && slot <= OWN_TO)) { hint(`The number has to be from 1 to ${OWN_TO}`, true); return; }
+  if (deck.now?.motion === 1 && deck.now.id === slot) { hint('The table is drawing that one right now. Play something else first.', true); return; }
   if (deck.slots.includes(slot) && !await sure('Replace that one?', `${nameOf(slot)} is on the table under number ${slot}. This puts the new one in its place.`, 'Replace it')) return;
   const { points, img = null, source, sourceName, design = null } = work, name = $('#workName').value.trim() || sourceName || `Pattern ${slot}`;
   const kept = source === 'message' ? msgItem : source === 'draw' ? drawItem : source === 'logo' ? logoItem : null;
@@ -3334,6 +3472,13 @@ async function sendWork(thenPlay) {
   } catch (e) { oops(e); }
   finally { work.busy = false; stopper = null; freeButtons(); setTimeout(() => { if (!work.busy) $('#sendBox').classList.add('hidden'); }, 2000); }
 }
+// How far apart the rake lines lie, for everything this app rakes itself.
+MSG.quick(!!settings.quick);
+const setQuick = on => { keep({ quick: on }); MSG.quick(on); flip($('#swQuick'), on); };
+onFlip($('#swQuick'), !!settings.quick, on => {
+  setQuick(on);
+  ({ message: queueMessage, logo: logoSoon, image: photoAgain, draw: () => { if (drawItem) $('#btnDrawShow').click(); } })[work.source]?.();
+});
 $('#btnUpload').addEventListener('click', () => sendWork(false));
 $('#btnUploadStart').addEventListener('click', () => sendWork(true));
 $('#btnCancelUp').addEventListener('click', () => { stopper?.abort(); hint('Cancelling\u2026'); });

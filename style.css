@@ -179,7 +179,7 @@ body{margin:0;min-height:100%}
 .galGrid .nm{white-space:normal;line-height:1.25;min-height:2.5em}
 .seg{overflow-x:auto;scrollbar-width:none}.seg::-webkit-scrollbar{display:none}
 #srcSeg button{flex:1 0 auto;padding:10px 11px}
-#drawPad,#logoPad{display:block;width:100%;max-width:360px;margin:0 auto;border-radius:50%;touch-action:none;background:#c9b995;cursor:crosshair}
+#drawPad,#logoPad,#photoPad{display:block;width:100%;max-width:360px;margin:0 auto;border-radius:50%;touch-action:none;background:#c9b995;cursor:crosshair}
 #logoPad{touch-action:manipulation;cursor:pointer}
 #msgPic,#drawPic,#logoPic{display:block;width:100%;max-width:340px;margin:12px auto 0;border-radius:50%}
 #msgText{resize:none;font-size:17px}
@@ -365,8 +365,10 @@ main{overflow-x:clip}
 #newGroups::-webkit-scrollbar{display:none}
 #newGroups .chip{flex:none;min-height:40px}
 .rows #newGroups{display:none}
+.rows .tile[data-fresh]{order:-1}
 #sandNote:empty{display:none}
-#vAlt{width:220px;margin:0}
+#vAlt,#vPace{width:220px;margin:0}
+#vPace{width:270px}
 .holdbar{display:flex;gap:10px;justify-content:center;margin:16px auto 4px;max-width:440px}
 .holdbar .btn{min-height:56px}
 #btnHoldNext{flex:1;display:flex;align-items:center;justify-content:center;gap:10px;padding:6px 16px 6px 8px;min-width:0}
@@ -417,7 +419,7 @@ main{overflow-x:clip}
   #panelMessage>*{grid-column:1}
   #panelMessage>#msgPic{grid-column:2;grid-row:1/span 7;max-width:460px;margin-top:0}
   #panelMessage>#btnMsgSave{justify-self:start;min-width:240px}
-  #drawPad,#drawPic,#logoPad,#logoPic{max-width:520px}
+  #drawPad,#drawPic,#logoPad,#logoPic,#photoPad{max-width:520px}
   #v-colour.active{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);column-gap:48px;align-content:start}
   #v-colour>*{grid-column:2}
   #v-colour>.backlink,#v-colour>.big{grid-column:1/-1}
@@ -536,3 +538,6 @@ details.adv[open]>summary::after{content:"\2212"}
 .fav::after{content:"";position:absolute;inset:-6px}
 .sw::after{content:"";position:absolute;inset:-10px -6px}
 .titlerow .heart::after,.btn.tiny::after{content:"";position:absolute;inset:-6px}
+#photoPad{cursor:grab}#photoPad:active{cursor:grabbing}
+#photoWork.hidden~*{display:none}
+#btnDrawRub.on{background:#1d4c4b;color:var(--sand);border-color:var(--sand-dim)}

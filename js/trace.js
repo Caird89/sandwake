@@ -82,7 +82,7 @@ function depth(m, W, H) {
 }
 
 // Zhang and Suen's thinning: wears a shape down to a line one cell wide.
-function thin(m, W, H) {
+export function thin(m, W, H) {
   const at = i => [m[i - W], m[i - W + 1], m[i + 1], m[i + W + 1], m[i + W], m[i + W - 1], m[i - 1], m[i - W - 1]];
   let cells = []; for (let i = 0; i < m.length; i++) if (m[i]) cells.push(i);
   for (let more = true; more;) {
@@ -103,7 +103,7 @@ function thin(m, W, H) {
 }
 
 // The thinned cells as lines between ends and crossings.
-function follow(m, W) {
+export function follow(m, W) {
   const near = i => { const o = []; for (const [a, b] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) if (m[i + a + b * W]) o.push(i + a + b * W);
     for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) if (m[i + a + b * W] && !m[i + a] && !m[i + b * W]) o.push(i + a + b * W); return o; };
   const cells = []; for (let i = 0; i < m.length; i++) if (m[i]) cells.push(i);
@@ -131,7 +131,7 @@ function rims(d, W, H, inset) {
 }
 
 // Rounds off the steps of the cells but keeps ends, and real corners.
-function smooth(p, r) {
+export function smooth(p, r) {
   const shut = dist(p[0], p.at(-1)) < 1.6 && p.length > 12, n = shut ? p.length - 1 : p.length, at = i => shut ? p[(i % n + n) % n] : p[Math.max(0, Math.min(n - 1, i))];
   const o = Array.from({ length: n }, (_, i) => {
     const a = at(i - 2 * r), b = at(i + 2 * r), q = at(i), u = [q[0] - a[0], q[1] - a[1]], v = [b[0] - q[0], b[1] - q[1]], l = Math.hypot(...u) * Math.hypot(...v);
@@ -141,7 +141,7 @@ function smooth(p, r) {
   if (shut) o.push(o[0]);
   return o;
 }
-function simpler(p, e) {                  // Douglas and Peucker
+export function simpler(p, e) {                  // Douglas and Peucker
   if (p.length < 3) return p;
   const shut = dist(p[0], p.at(-1)) < 1e-6, a = p[0], b = p.at(-1); let far = 0, k = 0;
   for (let i = 1; i < p.length - 1; i++) { const l = dist(a, b), h = shut || l < 1e-9 ? dist(p[i], a) : Math.abs((b[0] - a[0]) * (a[1] - p[i][1]) - (a[0] - p[i][0]) * (b[1] - a[1])) / l; if (h > far) { far = h; k = i; } }
@@ -149,7 +149,7 @@ function simpler(p, e) {                  // Douglas and Peucker
 }
 
 // Evens out the last of the steps, in table units: curves run round, real corners stay.
-function soft(p) {
+export function soft(p) {
   const G = .01, L = long(p); if (L < .05) return p;
   const shut = dist(p[0], p.at(-1)) < 1e-6, n = Math.max(6, Math.round(L / G)), q = []; let k = 1, at = 0, seg = dist(p[0], p[1]);
   for (let i = 0; i <= n; i++) { const want = L * i / n; while (at + seg < want - 1e-9 && k < p.length - 1) { at += seg; k++; seg = dist(p[k - 1], p[k]); } const t = seg ? Math.min(1, (want - at) / seg) : 0; q.push([p[k - 1][0] + (p[k][0] - p[k - 1][0]) * t, p[k - 1][1] + (p[k][1] - p[k - 1][1]) * t]); }

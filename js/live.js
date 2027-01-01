@@ -94,7 +94,7 @@ export class LiveDraw {
     for (let go = 0; go < 8; go++) {
       const n = d.seen.state;
       await d.ask(say.draw(slot), `draw ${slot}`);
-      if (await d.until(() => (d.seen.state > n && d.now.id === slot) || !d.online, 2500)) return d.online;
+      if (await d.until(() => (d.seen.state > n && d.now.id === slot) || !d.online, go || this.playing ? 2500 : 1300)) return d.online;
     }
     return false;
   }
