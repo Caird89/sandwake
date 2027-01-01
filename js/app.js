@@ -13,7 +13,7 @@ import { MSG, effort } from './letters.js';
 import { trace, filling } from './trace.js';
 
 const MIN_PER = .142;                       // see drawMins
-const BUILD = '20261231-logo2';
+const BUILD = '20261231-calm1';
 const $ = q => document.querySelector(q), $$ = q => [...document.querySelectorAll(q)];
 const sleep = ms => new Promise(ok => setTimeout(ok, ms));
 const count = n => n.toLocaleString();
@@ -1544,10 +1544,8 @@ function renderLists() {
       if (!await sure('Delete playlist', `Delete “${listTitle(name)}”? The pictures themselves stay on the table.`, 'Delete')) return;
       try {
         await deck.dropList(name);
-        hint('Deleted');
-        await sleep(700);
-        deck.lists = deck.lists.filter(l => l.name !== name);
         renderLists();
+        hint('Deleted');
       } catch (e) { oops(e); }
     });
     return row;

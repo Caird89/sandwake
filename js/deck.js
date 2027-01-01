@@ -1,6 +1,6 @@
 // The sand table at the other end of a Bluetooth link: connecting, listening, telling,
 // and storing patterns. What it is doing right now is in `now`.
-import { say, read, reply, never, asHex, Ear, hexOf, LIST_ROOM } from './words.js';
+import { say, read, reply, never, asHex, Ear, hexOf, LIST_ROOM, TOPIC, ANSWER } from './words.js';
 import { pages } from './route.js';
 
 const rest = ms => new Promise(done => setTimeout(done, ms));
@@ -117,6 +117,7 @@ export class Deck extends EventTarget {
   async send(bytes, why = '', { sure = false, cut = 0 } = {}) {
     const bad = never(bytes);
     if (bad) { this.note('STOPPED', `${bad} was about to be sent`); throw new Error(`This app never sends ${bad}.`); }
+    if (this.sending !== null && !await this.#afterStoring(bytes)) return;
     // All the pieces go in one turn, so nothing can land in the middle of a message.
     await this.#turn(async () => {
       for (let i = 0, by = cut || bytes.length; i < bytes.length; i += by) {
@@ -128,6 +129,24 @@ export class Deck extends EventTarget {
     });
     this.told++;
     if (why) this.note('SAID', `${why}  ${asHex(bytes)}`);
+  }
+  // While a pattern is being stored the table gets that and nothing else, except pause. Of light, speed
+  // and the colour picked only the last matters, so that one is kept and sent after. The rest wait their turn.
+  sending = null;
+  #held = new Map();
+  async #afterStoring(bytes) {
+    const topic = bytes[2], what = bytes[3];
+    if (topic & ANSWER || topic === TOPIC.hello || topic === TOPIC.store || topic === TOPIC.page || topic === TOPIC.move && what === 3) return true;
+    if (topic === TOPIC.move && [6, 7, 13].includes(what)) { this.#held.delete(what); this.#held.set(what, bytes); return false; }
+    await this.until(() => this.sending === null || !this.online, 900000);
+    if (!this.online) throw new Error('The table is not connected.');
+    return true;
+  }
+  #doneStoring() {
+    this.sending = null;
+    const late = [...this.#held.values()]; this.#held.clear();
+    for (const look of [...this.#hooks]) look();
+    (async () => { for (const m of late) if (this.online) await this.ask(m, 'kept until the upload was done').catch(() => {}); })();
   }
   // Something a person asked for: a stumble on the radio is worth another go.
   async ask(bytes, why, goes = 3) {
@@ -217,8 +236,7 @@ export class Deck extends EventTarget {
   // The saved level and the level now are two things. The first is the one it reports.
   async lamp(pct) {
     const { fade = false, seconds = 0, breathe = false } = this.light || {};
-    await this.ask(say.light({ fade, seconds, breathe, level: pct }), `save the light at ${pct}`, 1);
-    await rest(200);
+    if (pct > 0) { await this.ask(say.light({ fade, seconds, breathe, level: pct }), `save the light at ${pct}`, 1); await rest(200); }      // saved at 0 it would start up dark
     await this.ask(say.lamp(pct), `light ${pct}`, 1);
     await this.look(1200);
   }
@@ -247,7 +265,13 @@ export class Deck extends EventTarget {
     const good = await this.colourList();
     if (good.length && good.length < (this.inks || []).length) { this.note('COLOUR', `list had repeats: ${this.inks.length} down to ${good.length}`); await this.writeInks(good); await rest(700); }
   }
-  async writeInks(list, gap = 400) { for (const m of say.colours(list)) { await this.ask(m, 'write the colour list', 1); await rest(gap); } }
+  // One list at a time, and never half of one: two at once, or the end of one after a dropped link, damages it.
+  #inkTurn = Promise.resolve();
+  writeInks(list, gap = 400) {
+    const go = async () => { const m0 = this.#mouth; for (const m of say.colours(list)) { if (this.#mouth !== m0) throw new Error('The connection dropped. Try that again.'); await this.ask(m, 'write the colour list', 1); await rest(gap); } };
+    const mine = this.#inkTurn.then(go); this.#inkTurn = mine.catch(() => {});
+    return mine;
+  }
   // The table answers with its new list, so success is read back, not assumed.
   async newInks(rgbs) {
     const list = rgbs.map((c, i) => ({ token: `c${i}`, color: hexOf(c) }));
@@ -316,8 +340,11 @@ export class Deck extends EventTarget {
   }
 
   // ---- playlists
-  async playList(name) { await this.ask(say.playList(name), `play the list ${name}`); }
-  async dropList(name) { await this.ask(say.dropList(name), `remove the list ${name}`); }
+  async playList(name) {
+    if (this.lists?.length && !this.lists.some(l => l.name === name)) throw new Error('That playlist is not on the table any more');
+    await this.ask(say.playList(name), `play the list ${name}`);
+  }
+  async dropList(name) { await this.ask(say.dropList(name), `remove the list ${name}`); this.lists = (this.lists || []).filter(l => l.name !== name); }
   async saveList(name, ids) {
     // Too many crash it, and a pattern it does not have stops it dead when its turn comes.
     if (!ids.length || ids.length > LIST_ROOM) throw new Error(`A playlist holds 1 to ${LIST_ROOM} pictures.`);
@@ -350,7 +377,7 @@ export class Deck extends EventTarget {
     for (let i = 0; ; i++) {
       try {
         this.sending = id;
-        const done = await this.store(id, points, { ...rules, how: Deck.PAGE_WAYS[names[i]] }).finally(() => { this.sending = null; });
+        const done = await this.store(id, points, { ...rules, how: Deck.PAGE_WAYS[names[i]] }).finally(() => this.#doneStoring());
         try { localStorage.setItem(PAGE_WAY, names[i]); } catch {}
         return done;
       } catch (e) {

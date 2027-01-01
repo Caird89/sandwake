@@ -3,7 +3,7 @@
 // everything before it. This file only builds and reads messages; it sends nothing.
 
 export const TOPIC = { list: 0x10, colour: 0x11, clock: 0x12, store: 0x13, move: 0x14, page: 0x53, hello: 0x50 };
-const ANSWER = 0x80;                                   // set on a topic when it answers the other side
+export const ANSWER = 0x80;                                   // set on a topic when it answers the other side
 
 const lo = n => n & 255, hi = n => (n >> 8) & 255;
 const pair = n => [lo(n), hi(n)];
