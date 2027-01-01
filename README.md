@@ -8,17 +8,20 @@ An app for HoMedics Drift sand tables, over Bluetooth. There is no account and n
 
 <p align="center"><img src="art/kraken.jpg" width="420" alt="The Kraken design drawn in the sand"></p>
 
-![The Patterns, Studio and Light screens](art/screens.jpg)
+![The Patterns, Studio and Message screens](art/screens.jpg)
 
 - **60 designs** made for this table, and it plays the ones that came with it
 - **Write a message in the sand**, draw with your finger, or turn shapes, line art and photos into patterns
+- **Logo maker:** a flat logo or icon becomes clean grooves. Tap away what you do not want and add words underneath
 - **Light:** any colour, fading, breathing, a heartbeat, or following music
 - **Evening:** dims the light, slows the ball and stops at bedtime
+- **Ready by a set time:** a picture is drawn ahead of time and finished when you get up, when guests arrive or at midnight
 - **Breathe** along with the lamp, and keep a **sand diary**
 - **Playlists and random play** that can wait between pictures, so each one stays in the sand for a while
 - **Tells you** when a picture gets stuck, or when the table stops by itself after 8 hours
 - **Draw live (experimental):** the table follows your finger in short pieces, starting some seconds behind
 - **Which way is up?** Match a picture to the sand and it tells you how far your table is turned. It can turn the pictures already on the table too
+- **Phone and computer together:** both keep the same pictures, messages and diary through one file in a folder you already share
 - **Pattern files from a link:** paste one, or open Sandwake with `#add=` and the link
 
 ## Use it
@@ -39,6 +42,8 @@ It is made and tested on the 16 inch ST-300. Other sizes may work but have not b
 | `js/route.js` | From a drawing to the points the ball follows |
 | `js/shapes.js` | Shapes, line art and photos |
 | `js/letters.js` | Messages in sand, and the simulated sand |
+| `js/trace.js` | The logo maker: from a flat picture to lines |
+| `js/live.js` | Drawing live |
 | `js/keep.js` | What is kept on the phone, backup and restore |
 | `js/app.js` | The screens |
 | `gallery/` | Designs made for this app |

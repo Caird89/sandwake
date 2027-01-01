@@ -156,6 +156,7 @@ export const MSG = (() => {
     return { chars, w: chars.reduce((s, c) => s + c.w, 0) + FTRACK * (chars.length - 1),
       up: m.actualBoundingBoxAscent / EM, down: Math.max(0, m.actualBoundingBoxDescent / EM) };
   }
+  let roam = false;                      // words may leave the middle, when a shape will fill the space they leave
   let look = 'caps', edge = 0;            // lettering, and room kept free for a border
   const TRACK = .40;                     // a wide groove shoves sand into its neighbour: T beside H, in real sand
   function measure(line) {
@@ -168,11 +169,14 @@ export const MSG = (() => {
   function fit(lines, k = 1) {
     const ms = lines.map(fine ? measureFont : measure).map(m => ({ ...m, up: m.up * k, down: m.down * k })), GAP = fine ? .20 : .36;
     const tall = ms.reduce((s, m) => s + m.up + m.down, 0) + GAP * (ms.length - 1);
-    let y = tall / 2, size = Infinity;
-    for (const m of ms) {
-      m.top = y; m.base = y - m.up; m.bot = m.base - m.down; y = m.bot - GAP;
-      size = Math.min(size, ((fine ? .90 : .85) - edge) / Math.hypot(m.w / 2, Math.max(Math.abs(m.top), Math.abs(m.bot))));
-    }
+    const R = (fine ? .90 : .85) - edge;
+    let y = tall / 2;
+    for (const m of ms) { m.top = y; m.base = y - m.up; m.bot = m.base - m.down; y = m.bot - GAP; }
+    const at = up => Math.min(...ms.map(m => R / Math.hypot(m.w / 2, Math.max(Math.abs(m.top + up), Math.abs(m.bot + up)))));
+    // In the middle, unless a long first or last word gains a good deal from lying nearer to where the circle is widest.
+    let size = at(0), move = 0;
+    if (!fine && roam && ms.length > 1) for (let i = -20; i <= 20; i++) { const up = tall * i / 50, v = at(up); if (v > size * 1.005 && v > at(0) * 1.06) { size = v; move = up; } }
+    if (move) for (const m of ms) { m.top += move; m.base += move; m.bot += move; }
     return { ms, k, lines, size: Math.min(size, fine ? .62 : .70) };
   }
   function layout(text) {
@@ -193,7 +197,7 @@ export const MSG = (() => {
   // A long word makes every letter small. Where there is height to spare, use it: the letters get
   // taller, so the bars of an E or B lie far enough apart to stay open. One shape still has to fit.
   function stretch(f, soft, wants) {
-    for (let k = 1.6; !fine && k > 1.05; k -= .1) {
+    for (let k = 2.4; !fine && k > 1.05; k -= .1) {
       const g = fit(f.lines, k);
       if (g.size >= f.size * .95 && g.size * k <= .46 && (!wants || hearts(g, soft).some(h => h.g >= .11))) return g;
     }
@@ -226,7 +230,10 @@ export const MSG = (() => {
     const far = .89 - edge;
     if (far - hi >= .24) spots.push({ x: 0, y: (hi + far) / 2, g: Math.min((far - hi) / 2 - .01, .17), room: far - hi });
     if (lo + far >= .24) spots.push({ x: 0, y: (lo - far) / 2, g: Math.min((lo + far) / 2 - .01, .17), room: lo + far });
-    return spots.sort((a, b) => b.room - a.room).slice(0, 2);
+    // Never one shape on one side alone: a pair beside a line, or those above and below.
+    const sets = [spots.filter(q => q.x === 0)]; for (const q of spots) if (q.x < 0) sets.push(spots.filter(z => z.x && z.y === q.y));
+    const worth = l => l.length ? Math.min(...l.map(q => q.g)) * (l.length > 1 ? 1.5 : 1) : 0;
+    return sets.sort((a, b) => worth(b) - worth(a))[0];
   }
   function shapeFill(kind, x, y, g) {
     cx.beginPath();
@@ -293,6 +300,7 @@ export const MSG = (() => {
   // Bold shapes are items: closed walks entered from the row under them. Fine
   // shapes are a height map that lifts the rows. Letters and hearts choose freely.
   function compose(text, { shape, shapeStyle, border }) {
+    roam = shape !== 'none';
     const items = [], soft = shapeStyle === 'fine', f = stretch(layout(text), soft, shape !== 'none');
     let hs = [], lifted = false;
     if (shape !== 'none') for (let i = 0; i < 6 && !(hs = hearts(f, soft)).length; i++) f.size *= .94;
