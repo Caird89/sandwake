@@ -1,6 +1,6 @@
 // A logo, or any flat picture, turned into lines the ball can draw. Strokes become the line down their
 // middle, solid areas become their outline, and what is too small or too close for sand is left out.
-const N = 440, dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+const N = 640, dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const long = p => p.reduce((s, q, i) => i ? s + dist(q, p[i - 1]) : 0, 0);
 
 // Ink is whatever differs from the background, so colours and white-on-black both work.
@@ -10,13 +10,14 @@ export function inkOf(picture, swap = false) {
   const g = c.getContext('2d', { willReadFrequently: true });
   g.imageSmoothingQuality = 'high'; g.drawImage(picture, 4, 4, W - 8, H - 8);
   const px = g.getImageData(0, 0, W, H).data, d = new Float32Array(W * H);
+  let ground = [255, 255, 255];
   let clear = 0; for (let i = 0; i < W * H; i++) { const x = i % W, y = i / W | 0; if (x > 4 && y > 4 && x < W - 5 && y < H - 5 && px[i * 4 + 3] < 40) clear++; }
   if (clear > W * H * .04) for (let i = 0; i < W * H; i++) d[i] = px[i * 4 + 3];               // see-through background
   else {
     const edge = [[], [], []];
     for (let x = 6; x < W - 6; x++) for (const y of [6, H - 7]) for (let j = 0; j < 3; j++) edge[j].push(px[(y * W + x) * 4 + j]);
     for (let y = 6; y < H - 6; y++) for (const x of [6, W - 7]) for (let j = 0; j < 3; j++) edge[j].push(px[(y * W + x) * 4 + j]);
-    const back = edge.map(e => e.sort((a, b) => a - b)[e.length >> 1]);
+    const back = ground = edge.map(e => e.sort((a, b) => a - b)[e.length >> 1]);
     for (let y = 5; y < H - 5; y++) for (let x = 5; x < W - 5; x++) { const i = y * W + x; d[i] = Math.min(255, Math.hypot(px[i * 4] - back[0], px[i * 4 + 1] - back[1], px[i * 4 + 2] - back[2])); }
   }
   // The cut that parts the two best (Otsu), never so low that noise counts as ink.
@@ -30,7 +31,7 @@ export function inkOf(picture, swap = false) {
   for (const v of [40, 60, 80]) if (v < cut && over(v) < over(cut) * 1.45) { cut = v; break; }
   const ink = new Uint8Array(W * H);
   for (let y = 3; y < H - 3; y++) for (let x = 3; x < W - 3; x++) { const i = y * W + x, on = d[i] > cut; ink[i] = (swap ? !on && x > 4 && y > 4 && x < W - 5 && y < H - 5 : on) ? 1 : 0; }
-  return { ink: hairs(ink, W, H), W, H, px };
+  return { ink: hairs(ink, W, H), W, H, px, ground };
 }
 
 // Fine gaps that run a long way are highlights inside a shape, far too thin for sand: they are filled in.
@@ -147,6 +148,20 @@ function simpler(p, e) {                  // Douglas and Peucker
   return far <= e ? [a, b] : [...simpler(p.slice(0, k + 1), e).slice(0, -1), ...simpler(p.slice(k), e)];
 }
 
+// Evens out the last of the steps, in table units: curves run round, real corners stay.
+function soft(p) {
+  const G = .01, L = long(p); if (L < .05) return p;
+  const shut = dist(p[0], p.at(-1)) < 1e-6, n = Math.max(6, Math.round(L / G)), q = []; let k = 1, at = 0, seg = dist(p[0], p[1]);
+  for (let i = 0; i <= n; i++) { const want = L * i / n; while (at + seg < want - 1e-9 && k < p.length - 1) { at += seg; k++; seg = dist(p[k - 1], p[k]); } const t = seg ? Math.min(1, (want - at) / seg) : 0; q.push([p[k - 1][0] + (p[k][0] - p[k - 1][0]) * t, p[k - 1][1] + (p[k][1] - p[k - 1][1]) * t]); }
+  const m = shut ? n : n + 1, get = i => shut ? q[(i % m + m) % m] : q[Math.max(0, Math.min(m - 1, i))];
+  const bend = i => { const a = get(i - 5), b = get(i), c = get(i + 5), u = [b[0] - a[0], b[1] - a[1]], v = [c[0] - b[0], c[1] - b[1]], l = Math.hypot(...u) * Math.hypot(...v); return l ? (u[0] * v[0] + u[1] * v[1]) / l : 1; };
+  const o = []; for (let i = 0; i < m; i++) {
+    let R = shut ? 5 : Math.min(5, i, m - 1 - i); for (let j = 0; j <= R; j++) if (bend(i + j) < .45 || bend(i - j) < .45) { R = Math.max(0, j - 1); break; }
+    let x = 0, y = 0, w = 0; for (let j = -R; j <= R; j++) { const c = get(i + j), g = Math.exp(-j * j / 8); x += c[0] * g; y += c[1] * g; w += g; } o.push([x / w, y / w]);
+  }
+  if (shut) o.push(o[0]); return o;
+}
+
 // Fits lines into a circle of radius `r`, or a box, centred where asked. Returns table units, y up.
 function place(list, box) {
   const all = list.flat(), x0 = Math.min(...all.map(p => p[0])), x1 = Math.max(...all.map(p => p[0])), y0 = Math.min(...all.map(p => p[1])), y1 = Math.max(...all.map(p => p[1]));
@@ -163,6 +178,27 @@ function place(list, box) {
   return { k: best, map: ([x, y]) => [(x - mx) * best, cy - (y - my) * best] };
 }
 
+// An emblem over a name, in two colours and one above the other: as two parts they can each be as large as
+// the table allows, where the whole would shrink to the width of the name. Null for anything else.
+function halves({ ink, W, H, px, ground }) {
+  const way = i => { const v = [0, 1, 2].map(j => px[i * 4 + j] - ground[j]), l = Math.hypot(...v); return l < 30 ? null : v.map(a => a / l); };
+  const at = []; for (let i = 0; i < ink.length; i++) if (ink[i]) at.push(i);
+  const some = at.filter((_, k) => k % 11 === 0).map(way).filter(Boolean); if (some.length < 60) return null;
+  const off = (a, b) => 1 - (a[0] * b[0] + a[1] * b[1] + a[2] * b[2]), unit = v => { const l = Math.hypot(...v) || 1; return v.map(a => a / l); };
+  let a = some[0], b = some.reduce((x, v) => off(v, a) > off(x, a) ? v : x, a); a = some.reduce((x, v) => off(v, b) > off(x, b) ? v : x, b);
+  for (let k = 0; k < 8; k++) { const A = [0, 0, 0], B = [0, 0, 0]; for (const v of some) { const t = off(v, a) < off(v, b) ? A : B; v.forEach((q, j) => { t[j] += q; }); } a = unit(A); b = unit(B); }
+  if (off(a, b) < .04) return null;
+  const one = new Uint8Array(W * H), two = new Uint8Array(W * H); let n = 0;
+  for (const i of at) { const v = way(i); if (v && off(v, a) < off(v, b)) { one[i] = 1; n++; } else two[i] = 1; }
+  if (n < at.length * .1 || n > at.length * .9) return null;
+  // Where the two touch, the blend between them makes scraps: each goes to the side it lies against.
+  for (const [m, o] of [[one, two], [two, one]]) { let all = 0; const c = parts({ ink: m, W, H }); for (const q of c) all += q.length; for (const q of c) if (q.length < all * .05 && q.some(i => o[i - 1] || o[i + 1] || o[i - W] || o[i + W])) for (const i of q) { m[i] = 0; o[i] = 1; } }
+  const reach = m => { const c = []; for (const i of at) if (m[i]) c.push(i / W | 0); return [c[c.length * .06 | 0], c[c.length * .94 | 0]]; };
+  const A = reach(one), B = reach(two), over = Math.min(A[1], B[1]) - Math.max(A[0], B[0]);
+  if (over > .3 * Math.min(A[1] - A[0], B[1] - B[0])) return null;
+  return A[0] < B[0] ? [one, two] : [two, one];
+}
+
 // How to move lines, already in table units, so that they fill the table down to `low`.
 export function filling(list, low = -1) {
   if (!list.length) return q => q;
@@ -172,15 +208,35 @@ export function filling(list, low = -1) {
 
 // `look`: auto, middle or edge. `detail` 0 to 1: how small a part may be and still be kept.
 export function trace(picture, { look = 'auto', detail = .5, swap = false } = {}) {
-  const ink = inkOf(picture, swap), { W, H } = ink, groups = parts(ink).filter(c => c.length > 12);
-  if (!groups.length) throw new Error('I could not find a shape in that picture. One on a plain background works best.');
-  const spot = l => place([l.flat().filter((_, i) => i % 7 === 0).map(i => [i % W, i / W | 0])], { r: .84, low: -1 });
+  const ink = inkOf(picture, swap), { W, H } = ink, both = halves(ink), out = [], dabs = []; let left = 0;
+  const specks = m => parts({ ink: m, W, H }).filter(c => c.length > 24);
+  const dots = (l, flip) => [l.flat().filter((_, i) => i % 9 === 0).map(i => [i % W, (i / W | 0) * flip])];
+  const jobs = [];
+  if (both) {
+    const [top, low] = both.map(specks);
+    if (top.length && low.length) {
+      // Where to part them, so that neither is starved.
+      const T = dots(top, 1), L = dots(low, -1); let best = -1e9, pick = null;
+      for (let y = -.5; y <= .3; y += .05) { const t = place(T, { r: .86, low: y + .05 }), l = place(L, { r: .9, low: -y + .05 }); if (!(t.k > 0 && l.k > 0)) continue; const v = Math.log(t.k) + 1.2 * Math.log(l.k); if (v > best) { best = v; pick = [t, { k: l.k, map: ([x, y]) => { const [a, b] = l.map([x, -y]); return [a, -b]; } }]; } }
+      if (pick) jobs.push([top, pick[0]], [low, pick[1]]);
+    }
+  }
+  if (!jobs.length) jobs.push([specks(ink.ink), null]);
+  if (!jobs[0][0].length) throw new Error('I could not find a shape in that picture. One on a plain background works best.');
+  for (const [groups, set] of jobs) {
+  const spot = l => set || place(dots(l, 1), { r: .84, low: -1 });
   const across = c => { let a = 1e9, b = 1e9, e = 0, f = 0; for (const i of c) { const x = i % W, y = i / W | 0; a = Math.min(a, x); e = Math.max(e, x); b = Math.min(b, y); f = Math.max(f, y); } return Math.hypot(e - a, f - b); };
-  const small = .22 - .16 * detail, out = [];
+  const small = .22 - .16 * detail;
   // What is too small goes first, so that the rest can fill the table.
   let box = spot(groups), stay = groups;
   for (let i = 0; i < 3; i++) { const next = groups.filter(c => across(c) * box.k >= small); if (!next.length || next.length === stay.length) break; stay = next; box = spot(stay); }
-  const u = box.k; let left = groups.length - stay.length;           // u: cells to table units
+  const u = box.k;                       // cells to table units
+  for (const c of groups) if (!stay.includes(c)) {
+    // The dot of an i is small too, but it is missed.
+    const a = across(c) * u; let x = 0, y = 0; for (const i of c) { x += i % W; y += i / W | 0; }
+    if (a > .035 && c.length * u * u > .5 * a * a) dabs.push({ at: box.map([x / c.length, y / c.length]), r: Math.max(.008, a / 2 - .05) }); else left++;
+  }
+  const from = out.length;
   const taken = new Uint8Array(W * H); for (const c of groups) for (const i of c) taken[i] = 1;
   const queue = stay.map(cells => ({ cells }));
   for (const { cells, inner } of queue) {
@@ -244,9 +300,11 @@ export function trace(picture, { look = 'auto', detail = .5, swap = false } = {}
       out.push(simpler(p, .5));
     }
   }
+  for (let i = from; i < out.length; i++) out[i] = soft(out[i].map(box.map));
+  }
   if (!out.length) throw new Error('Everything in that picture is too small for the ball. Try more detail, or crop it closer.');
   // The second of two lines that run side by side fills in the first, so only the longer one stays.
-  const lines = out.map(p => p.map(box.map)).sort((a, b) => long(b) - long(a)), kept = [];
+  const lines = [...out].sort((a, b) => long(b) - long(a)), kept = [];
   const fine = p => { const o = [p[0]]; for (let i = 1; i < p.length; i++) { const n = Math.max(1, Math.ceil(dist(p[i], p[i - 1]) / .02)); for (let j = 1; j <= n; j++) o.push([p[i - 1][0] + (p[i][0] - p[i - 1][0]) * j / n, p[i - 1][1] + (p[i][1] - p[i - 1][1]) * j / n]); } return o; };
   let shut = 0;
   for (const line of lines) {
@@ -254,8 +312,13 @@ export function trace(picture, { look = 'auto', detail = .5, swap = false } = {}
     // Only lines that run alongside count: the bar of an A meets its legs, it does not follow them.
     const by = p.map((q, i) => { const w = way(p, i); return kept.some(k => k.some((z, j) => { const l = dist(z, q); if (l >= .085) return false; const v = way(k, j); return Math.abs(v[0] * w[0] + v[1] * w[1]) > .6; })); });
     let i = 0, some = [];
-    while (i < p.length) { let j = i; while (j < p.length && by[j] === by[i]) j++; if (!by[i] || j - i < 9) some.push(...p.slice(i, j)); else { shut++; if (some.length > 3) kept.push(some); some = []; } i = j; }
+    while (i < p.length) { let j = i; while (j < p.length && by[j] === by[i]) j++; if (!by[i] || long(p.slice(i, j)) < .17) some.push(...p.slice(i, j)); else { shut++; if (some.length > 3) kept.push(some); some = []; } i = j; }
     if (some.length > 2) kept.push(some);
   }
-  return { lines: kept.map(p => simpler(p, .003)), left, close: shut };
+  for (const { at: [x, y], r } of dabs) {
+    // Clear of what stands under it, or the two run together.
+    let up = 0; while (up < .12 && kept.some(k => k.some(z => dist(z, [x, y + up]) < .1 + r))) up += .01;
+    if (up < .12 && Math.hypot(x, y + up) < .88) kept.push(Array.from({ length: 13 }, (_, i) => [x + r * Math.cos(i * Math.PI / 6), y + up + r * Math.sin(i * Math.PI / 6)])); else left++;
+  }
+  return { lines: kept.map(p => simpler(p, .0015)), left, close: shut };
 }
