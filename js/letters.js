@@ -525,15 +525,14 @@ export const MSG = (() => {
       g.restore();
     };
     const render = () => {
-    const s = blur(h, W, W / 320), c = document.createElement('canvas'); c.width = c.height = W;
-    const g = c.getContext('2d'), im = g.createImageData(W, W), n = Math.hypot(.6, .6, .55), k = 5.5 * W / 420;
+    // The table is lit from all round its rim, so what shows is height, not slope: floors are dark, banks and the
+    // crests between rows are bright. Fitted to photos of three drawings on a real table, raking strength included.
+    const s = blur(h, W, W / 600), near = blur(s, W, W * .006), crest = s.map((z, i) => z - near[i]);
+    const rough = blur(crest.map(z => z * z), W, W * .0096), low = blur(h.map(z => Math.min(1.25, z)), W, W * .008);
+    const c = document.createElement('canvas'); c.width = c.height = W;
+    const g = c.getContext('2d'), im = g.createImageData(W, W);
     for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) {
-      const i = y * W + x, gx = (s[y * W + Math.min(W - 1, x + 1)] - s[y * W + Math.max(0, x - 1)]) / 2 * k, gy = (s[Math.min(W - 1, y + 1) * W + x] - s[Math.max(0, y - 1) * W + x]) / 2 * k;
-      // Two lights, not one: a groove running straight at a single light vanishes,
-      // and the real table is lit from all around its rim.
-      const q = n * Math.sqrt(gx * gx + gy * gy + 1);
-      let v = .25 + 1.15 * (.62 * Math.max(0, gx * .6 + gy * .6 + .55) + .38 * Math.max(0, gy * .6 - gx * .6 + .55)) / q;
-      v = Math.min(1.25, v) * (.42 + .58 * Math.min(1.15, s[i]));
+      const i = y * W + x, v = .86 * Math.exp(.3 * (low[i] - 1.1) + .17 * crest[i] / Math.sqrt(rough[i] + .0009));
       const out = Math.hypot(x - W / 2, y - W / 2) > W / 2 - 1.5;
       im.data[i * 4] = out ? 18 : Math.min(255, v * 222); im.data[i * 4 + 1] = out ? 41 : Math.min(255, v * 205); im.data[i * 4 + 2] = out ? 45 : Math.min(255, v * 172); im.data[i * 4 + 3] = 255;
     }
