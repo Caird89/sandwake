@@ -250,7 +250,9 @@ export function trace(picture, { look = 'auto', detail = .5, swap = false } = {}
   const fine = p => { const o = [p[0]]; for (let i = 1; i < p.length; i++) { const n = Math.max(1, Math.ceil(dist(p[i], p[i - 1]) / .02)); for (let j = 1; j <= n; j++) o.push([p[i - 1][0] + (p[i][0] - p[i - 1][0]) * j / n, p[i - 1][1] + (p[i][1] - p[i - 1][1]) * j / n]); } return o; };
   let shut = 0;
   for (const line of lines) {
-    const p = fine(line), by = p.map(q => kept.some(k => k.some(z => dist(z, q) < .085)));
+    const p = fine(line), way = (l, i) => { const a = l[Math.max(0, i - 2)], b = l[Math.min(l.length - 1, i + 2)], n = dist(a, b) || 1; return [(b[0] - a[0]) / n, (b[1] - a[1]) / n]; };
+    // Only lines that run alongside count: the bar of an A meets its legs, it does not follow them.
+    const by = p.map((q, i) => { const w = way(p, i); return kept.some(k => k.some((z, j) => { const l = dist(z, q); if (l >= .085) return false; const v = way(k, j); return Math.abs(v[0] * w[0] + v[1] * w[1]) > .6; })); });
     let i = 0, some = [];
     while (i < p.length) { let j = i; while (j < p.length && by[j] === by[i]) j++; if (!by[i] || j - i < 9) some.push(...p.slice(i, j)); else { shut++; if (some.length > 3) kept.push(some); some = []; } i = j; }
     if (some.length > 2) kept.push(some);

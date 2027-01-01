@@ -13,7 +13,7 @@ import { MSG, effort } from './letters.js';
 import { trace, filling } from './trace.js';
 
 const MIN_PER = .142;                       // see drawMins
-const BUILD = '20261231-calm1';
+const BUILD = '20261231-bars1';
 const $ = q => document.querySelector(q), $$ = q => [...document.querySelectorAll(q)];
 const sleep = ms => new Promise(ok => setTimeout(ok, ms));
 const count = n => n.toLocaleString();
@@ -472,6 +472,9 @@ function lineDrawing(canvas, xy) {
   g.stroke();
 }
 
+// Whatever slips past everything else is at least said, when it follows a tap, and always kept in the log.
+let tapped = 0; addEventListener('pointerdown', () => { tapped = Date.now(); }, true); addEventListener('click', () => { tapped = Date.now(); }, true);
+addEventListener('unhandledrejection', e => { e.preventDefault(); const why = e.reason?.message || String(e.reason || ''); deck.note('ERROR', why.slice(0, 200)); if (why && e.reason?.name !== 'AbortError' && Date.now() - tapped < 20000) oops(e.reason); });
 const press = (id, run) => $(id).addEventListener('click', async () => { try { await run(); } catch (e) { oops(e); } });
 press('#btnPlay', async () => {
   if (settings.run?.wait) return $('#btnHoldNext').click();      // holding a finished picture: play means the next one
@@ -1414,7 +1417,7 @@ async function playSlot(slot, stays = true) {
 }
 
 
-$('#btnRefresh').addEventListener('click', async () => {
+press('#btnRefresh', async () => {
   if (!deck.online) { hint('Not connected', true); return; }
   if (!idle()) return;
   hint('Asking the table…');
