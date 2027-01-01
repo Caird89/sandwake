@@ -13,7 +13,7 @@ import { MSG, effort } from './letters.js';
 import { trace, filling } from './trace.js';
 
 const MIN_PER = .142;                       // see drawMins
-const BUILD = '20270101-logo4';
+const BUILD = '20270101-names1';
 const $ = q => document.querySelector(q), $$ = q => [...document.querySelectorAll(q)];
 const sleep = ms => new Promise(ok => setTimeout(ok, ms));
 const count = n => n.toLocaleString();
@@ -1283,7 +1283,7 @@ function timeLeft(s) {
   return min < 1 ? 'Almost done' : `About ${min >= 60 ? `${Math.floor(min / 60)} hr ${min % 60} min` : `${min} min`} left`;
 }
 deck.addEventListener('slots', () => { drawSlots(); freeButtons(); });
-const readShelf = async () => { shelf = await patterns.all().catch(() => []); };
+const readShelf = async () => { shelf = await patterns.all().catch(() => []); showMorn(); showRun(); };      // both say names that live on the shelf
 const markDrawing = id => { for (const t of $$('#slotGrid .tile')) t.classList.toggle('playing', +t.dataset.slot === id); };
 
 const TICK = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.500l4.500 4.500L19 7.500"/></svg>';

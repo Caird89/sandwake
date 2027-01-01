@@ -71,10 +71,17 @@ export const MSG = (() => {
     o.push(p[p.length - 1]);
     return o;
   };
-  const strokes = ch => LET[ch][1].split('|').map(s => {
-    const p = s.replace('~', '').split(' ').map(q => q.split(',').map(Number));
-    return s[0] === '~' ? curve(p) : p;
-  });
+  // D, B, P and R go up the stem and on round the bowl without a break: drawn apart, the second of the
+  // two shuts the first off at the corner (seen on a real D).
+  const ONE = new Set('DBPR\u0412\u0420');
+  const strokes = ch => {
+    const o = LET[ch][1].split('|').map(s => {
+      const p = s.replace('~', '').split(' ').map(q => q.split(',').map(Number));
+      return s[0] === '~' ? curve(p) : p;
+    });
+    if (ONE.has(ch)) while (o[1] && Math.hypot(o[0].at(-1)[0] - o[1][0][0], o[0].at(-1)[1] - o[1][0][1]) < 1e-6) o.splice(0, 2, [...o[0], ...o[1].slice(1)]);
+    return o;
+  };
   // Turn strokes into closed walks that only ever retrace themselves, one for
   // each connected part, starting and ending at that part's lowest point.
   function walks(list) {

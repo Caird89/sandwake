@@ -216,8 +216,10 @@ export function trace(picture, { look = 'auto', detail = .5, swap = false } = {}
     const [top, low] = both.map(specks);
     if (top.length && low.length) {
       // Where to part them, so that neither is starved.
-      const T = dots(top, 1), L = dots(low, -1); let best = -1e9, pick = null;
-      for (let y = -.5; y <= .3; y += .05) { const t = place(T, { r: .86, low: y + .075 }), l = place(L, { r: .9, low: -y + .075 }); if (!(t.k > 0 && l.k > 0)) continue; const v = Math.log(t.k) + 1.2 * Math.log(l.k); if (v > best) { best = v; pick = [t, { k: l.k, map: ([x, y]) => { const [a, b] = l.map([x, -y]); return [a, -b]; } }]; } }
+      const T = dots(top, 1); let best = -1e9, pick = null;
+      // A name as wide as the table is still low: a little taller, its a, e and s stay open.
+      for (const tall of [1, 1.2, 1.4]) { const L = dots(low, -tall);
+      for (let y = -.5; y <= .3; y += .05) { const t = place(T, { r: .86, low: y + .075 }), l = place(L, { r: .9, low: -y + .075 }); if (!(t.k > 0 && l.k > 0)) continue; const v = Math.log(t.k) + 1.2 * Math.log(l.k) + .8 * Math.log(tall); if (v > best) { best = v; pick = [t, { k: l.k, map: ([x, y]) => { const [a, b] = l.map([x, -y * tall]); return [a, -b]; } }]; } } }
       if (pick) jobs.push([top, pick[0]], [low, pick[1]]);
     }
   }
