@@ -8,7 +8,7 @@ const TRAIL = .039;
 // How high a bank it leaves beside it, where 1 is flat sand: also from photos.
 const BANK = 1.1;
 // How far under a letter its row lies: any closer and the bank of that row buries the flat foot of an L, E or 2.
-const UNDER = .06, FLAT = .12;          // and how far under a flat foot
+const UNDER = .06, FLAT = .135;         // and how far under a flat foot
 
 // How far a drawing is for the motors, in table radii. In and out is slower for them than round, so that
 // part counts extra: fitted to the measured times of ten drawings, all within 6% on a real table.
