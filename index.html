@@ -55,12 +55,6 @@
         <button id="btnDiary"><img id="diaryCover" src="./gallery/temple-elephant.jpg" alt=""><b>Diary</b></button>
       </div>
       <div class="picks"><button class="chip" id="swPauseAfter">Stop after this one</button><button class="chip" id="swShuffle">Random next</button></div>
-      <details class="adv" id="waitBox"><summary><span class="holdSum"></span></summary>
-        <div class="seg times holdFor" id="waitFor"></div>
-        <div class="note holdNote" style="margin:10px 2px 16px"></div>
-        <div class="tiny" style="margin:0 2px 8px">Random next picks from</div>
-        <div class="seg" id="mixFrom"><button data-from="all">Everything</button><button data-from="fav">My favourites</button></div>
-      </details>
     </section>
 
     <section class="view" id="v-evening">
@@ -268,12 +262,11 @@
         </div>
         <div class="lines">
           <button data-way="generator"><span>Shapes<i>Spirals, petals and curves</i></span></button>
-          <button data-way="file"><span>Pattern file<i>Sand table files ending in .thr</i></span></button>
-          <button data-way="svg"><span>SVG drawing<i>Line art from a drawing app</i></span></button>
+          <button data-way="file"><span>Pattern file<i>Sand table files and SVG line drawings</i></span></button>
         </div>
       </div>
       <button id="studioBack"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14.500 5.500 8 12l6.500 6.500"/></svg>Make something else</button>
-      <div id="srcSeg"><button data-src="message"></button><button data-src="draw"></button><button data-src="generator"></button><button data-src="gallery"></button><button data-src="image"></button><button data-src="logo"></button><button data-src="svg"></button><button data-src="file"></button></div>
+      <div id="srcSeg"><button data-src="message"></button><button data-src="draw"></button><button data-src="generator"></button><button data-src="gallery"></button><button data-src="image"></button><button data-src="logo"></button><button data-src="file"></button></div>
             <!-- draw: finger lines, ploughed as grooves -->
       <div class="card hidden" id="panelDraw">
         <h2>Draw with your finger</h2>
@@ -289,7 +282,7 @@
           <div class="seg" id="drawSym"><button data-n="1" class="on">Off</button><button data-n="2">Mirror</button><button data-n="4">4 times</button><button data-n="6">6 times</button></div></div>
         <div class="card" id="liveBox" style="margin-top:14px;padding:12px">
           <button class="btn full" id="btnLive">Draw live on the table (experimental)</button>
-          <div class="note" id="liveNote" style="margin:10px 0 0;text-align:center">Draw slowly: the table starts about 6 seconds after you and moves slower than a finger, so it keeps drawing for a while after you stop. It cannot lift its ball, so when you lift your finger it goes back along its own line where it can, then straight to where you touch next. Start on a smooth table.</div>
+          <div class="note" id="liveNote" style="margin:10px 0 0;text-align:center">The table follows your finger, about 6 seconds behind.</div>
         </div>
         <button class="btn primary full" id="btnDrawShow" disabled>Show it in sand</button>
         <canvas id="drawPic" width="420" height="420" class="hidden"></canvas>
@@ -380,12 +373,8 @@
         </div>
         <div class="note" style="margin-top:12px">Stay in the app and near the table while it uploads. <span id="workSize"></span></div>
       </div>
-      <details class="adv" id="sendTurn"><summary>Picture comes out turned or mirrored?</summary>
+      <details class="adv" id="sendTurn"><summary>More options</summary>
         <div class="card">
-          <div class="note">The preview shows how it should land. If the table draws it turned or back to front, change these and upload it again.</div>
-          <div class="note" style="margin-top:8px">Why is it turned? Every table has a built-in starting direction, the way its arm rests when you plug it in. Pictures are drawn from that direction, so on some tables they all come out turned the same amount (one owner measured 57°). HoMedics' own pictures do it too, so it is the table, not the app. To fix it, physically turn the whole table until pictures look upright. This slider only turns pictures you upload, not the built-in ones.</div>
-          <div class="sl"><div class="top"><b>Turn it by</b><span id="layTurnVal"></span></div><input type="range" id="layTurn" min="-180" max="180" step="1"></div>
-          <div class="toggle"><div><b>Mirror</b><div class="tiny">Swaps left and right</div></div><button class="sw" id="layMirror"></button></div>
           <div class="sl"><div class="top"><b>Most points to send</b><span id="layMostVal"></span></div><input type="range" id="layMost" min="2000" max="60000" step="1000"></div>
           <label class="fld" style="margin-top:14px"><span>Its number on the table</span><input type="number" id="workSlot" min="1" max="65535"></label>
         </div>
@@ -398,9 +387,11 @@
         <button class="btn ghost tiny" id="btnRefreshLists" style="min-height:34px;padding:0 12px">Refresh</button></div>
       <div id="listList"></div>
       <div class="note" id="listEmpty" style="margin:0 0 26px">None yet. Make one, or start from a ready-made one below.</div>
-      <details class="adv" id="holdBox"><summary><span class="holdSum"></span></summary>
-        <div class="seg times holdFor" id="holdFor"></div>
-        <div class="note holdNote" style="margin:10px 2px 4px"></div>
+      <details class="adv" id="waitBox"><summary><span class="holdSum"></span></summary>
+        <div class="seg times holdFor" id="waitFor"></div>
+        <div class="note holdNote" style="margin:10px 2px 16px"></div>
+        <div class="tiny" style="margin:0 2px 8px">Random next picks from</div>
+        <div class="seg" id="mixFrom"><button data-from="all">Everything</button><button data-from="fav">My favourites</button></div>
       </details>
       <div class="sec" style="margin-top:28px"><h2>Ready made</h2></div>
       <div id="readyLists"></div><details class="adv"><summary>The table stops after one picture?</summary>
@@ -440,6 +431,8 @@
       <details class="set" id="setUp"><summary><b>Which way is up?</b><small id="upShort"></small></summary><div class="in">
         <div class="note" style="margin-bottom:12px">If pictures lie turned in the sand, match one here and see by how much.</div>
         <button class="btn full" id="btnUp">Check it</button>
+        <div class="sl" style="margin-top:16px"><div class="top"><b>Turn new pictures by</b><span id="layTurnVal"></span></div><input type="range" id="layTurn" min="-180" max="180" step="1"></div>
+        <div class="toggle"><div><b>Mirror new pictures</b><div class="tiny">If they come out back to front</div></div><button class="sw" id="layMirror"></button></div>
         <div id="turnBox" class="hidden" style="margin-top:14px">
           <div class="note" id="turnNote" style="margin-bottom:10px"></div>
           <div class="pbar hidden" style="margin-bottom:12px"><i id="turnBar"></i></div>

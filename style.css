@@ -541,3 +541,16 @@ details.adv[open]>summary::after{content:"\2212"}
 #photoPad{cursor:grab}#photoPad:active{cursor:grabbing}
 #photoWork.hidden~*{display:none}
 #btnDrawRub.on{background:#1d4c4b;color:var(--sand);border-color:var(--sand-dim)}
+/* sending every design at once belongs to the Designs page; on the others only its progress shows */
+#v-patterns:not(.designs) #btnAll,#v-patterns:not(.designs) #allBar.hidden~#allNote{display:none}
+/* ready-made playlists, two to a row on a phone */
+@media (max-width:719px){
+  #readyLists{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:16px}
+  #readyLists .cover{height:156px;margin:0}
+  #readyLists .cover:last-child:nth-child(odd){grid-column:1/-1}
+  #readyLists .cover .fan>*{width:84px;height:84px;top:12px}
+  #readyLists .cover .fan>:nth-child(1){right:auto;left:12px}#readyLists .cover .fan>:nth-child(2){right:auto;left:46px}#readyLists .cover .fan>:nth-child(3){right:auto;left:80px}
+  #readyLists .cover .txt{left:14px;right:12px;width:auto;top:auto;bottom:12px;display:block}
+  #readyLists .cover b{font-size:16px;display:block}
+  #readyLists .cover .tiny{margin-top:2px}
+}

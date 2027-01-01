@@ -14,7 +14,7 @@ import { MSG, effort } from './letters.js';
 import { trace, filling } from './trace.js';
 
 const MIN_PER = .142;                       // see drawMins
-const BUILD = '20270101-i1';
+const BUILD = '20270101-j1';
 const $ = q => document.querySelector(q), $$ = q => [...document.querySelectorAll(q)];
 const sleep = ms => new Promise(ok => setTimeout(ok, ms));
 const count = n => n.toLocaleString();
@@ -1223,7 +1223,7 @@ let patTab = 'all';
 function filterPatterns() {
   const q = $('#patSearch').value.trim().toLowerCase();
   const narrowed = q !== '' || patTab === 'fav';
-  $('#v-patterns').classList.toggle('rows', patTab === 'all' && !q);
+  $('#v-patterns').classList.toggle('rows', patTab === 'all' && !q); $('#v-patterns').classList.toggle('designs', patTab === 'new' && !q);
   let shown = 0;
   $$('#v-patterns [data-sec]').forEach(card => {
     let n = 0;
@@ -1566,7 +1566,6 @@ const HOLDS = [['Off', 0], ['5 min', 5], ['10 min', 10], ['30 min', 30], ['1 hou
 const holdMins = () => HOLDS.some(h => h[1] === settings.hold) ? settings.hold : 0;
 const nameOf = id => SLOTS.includes(id) ? 'Live drawing' : known(id)?.name || `Pattern ${id}`;
 const setRun = o => { keep({ run: o ? { ...settings.run, ...o } : null }); if (!settings.run?.wait) $('#holdBar').classList.add('hidden'); };
-// The same choice sits on the Table screen and among the playlists.
 const onlyHearts = () => settings.mixFrom === 'fav';
 function showHold() {
   const h = holdMins(), long = HOLDS.find(x => x[1] === h)[0].replace('min', 'minutes');
@@ -2417,10 +2416,9 @@ shapePick.addEventListener('change', showKnobs);
 const knobs = () => Object.fromEntries($$('#shapeKnobs input').map(i => [i.dataset.knob, +i.value]));
 
 // Which card belongs to which way of making something. Messages and drawings have a picture of their own.
-const CARDS = { generator: '#panelGenerator', gallery: '#panelGallery', message: '#panelMessage', draw: '#panelDraw', logo: '#panelLogo', file: '#panelFile', svg: '#panelFile', image: '#panelFile' };
+const CARDS = { generator: '#panelGenerator', gallery: '#panelGallery', message: '#panelMessage', draw: '#panelDraw', logo: '#panelLogo', file: '#panelFile', image: '#panelFile' };
 const FILES = {
-  file: ['Pattern file', 'Choose a .thr file', 'The usual kind for sand tables', '.thr,.txt,text/plain'],
-  svg: ['Line drawing', 'Choose an SVG', 'Outlines come out best', '.svg,image/svg+xml'],
+  file: ['Pattern file', 'Choose a file', 'A .thr sand table file, or a line drawing saved as SVG', '.thr,.txt,.svg,text/plain,image/svg+xml'],
   image: ['Photo', 'Choose a photo', 'One clear subject, close up, comes out best', 'image/*'],
 };
 $$('#srcSeg button').forEach(b => b.addEventListener('click', () => {
@@ -2549,7 +2547,7 @@ async function renderMine() {
   $('#mineGrid').replaceChildren(...items.map(it => galTile(it, viewDesign)));
   $('#mineInfo').textContent = items.length
     ? 'Only on this phone. Tap one to put it on the table.'
-    : 'Personal designs, kept only on this device. Tap Add and pick the My pictures file.';
+    : 'Drawings, photos and logos you save in Studio are kept here, only on this device.';
   filterPatterns();
 }
 $('#btnWriteMsg').addEventListener('click', () => { go('studio'); $('#srcSeg button[data-src=message]').click(); $('#msgText').focus(); });
@@ -2687,7 +2685,7 @@ $('#btnLive').addEventListener('click', async () => {
   try {
     await liveRun.start();
     btn.textContent = 'Stop live drawing';
-    note.textContent = `Live. Draw on the pad above. The table starts after about 6 seconds.${liveBall ? ' The silver ball shows where the real one is: start there and there is no stray line.' : ''}`;
+    note.textContent = `Live. Draw slowly on the pad above: the ball is slower than a finger and about 6 seconds behind. It cannot lift, so start each line near where the last one ended.${liveBall ? ' The silver ball shows where the real one is: start there and there is no stray line.' : ''}`;
   } catch (e) { hint(e.message, true); liveRun = null; liveBall = null; paintPad(); work.busy = false; freeButtons(); keep({ liveOn: null }); }
 });
 // Undo goes back through everything done to the drawing: lines drawn, rubbed out or cleared.
@@ -3247,7 +3245,7 @@ async function openFile(file, again = false) {
   try {
     let rows, laid = null;
     if (src === 'image') { if (!again) await takePhoto(file); rows = await photoRows(); }
-    else if (src === 'svg') rows = MSG.ahead(fromSVG(await file.text()));
+    else if (/\.svg$/i.test(file.name) || file.type === 'image/svg+xml') rows = MSG.ahead(fromSVG(await file.text()));
     else { const t = readTrack(await file.text()); if (!t.rows.length) throw new Error('There is no pattern in that file'); if (t.ready) laid = { points: t.rows, was: { turn: 0, mirror: false } }; else rows = t.rows; }
     if (mine !== galPick) return;                  // something else was chosen meanwhile
     Object.assign(work, { rows: rows || null, points: null, laid, sourceName: file.name });
