@@ -207,7 +207,7 @@ export function filling(list, low = -1) {
 }
 
 // `look`: auto, middle or edge. `detail` 0 to 1: how small a part may be and still be kept.
-export function trace(picture, { look = 'auto', detail = .5, swap = false } = {}) {
+export function trace(picture, { look = 'auto', detail = .5, swap = false } = {}, whole = false) {
   const ink = inkOf(picture, swap), { W, H } = ink, both = halves(ink), out = [], dabs = []; let left = 0;
   const specks = m => parts({ ink: m, W, H }).filter(c => c.length > 24);
   const dots = (l, flip) => [l.flat().filter((_, i) => i % 9 === 0).map(i => [i % W, (i / W | 0) * flip])];
@@ -217,13 +217,14 @@ export function trace(picture, { look = 'auto', detail = .5, swap = false } = {}
     if (top.length && low.length) {
       // Where to part them, so that neither is starved.
       const T = dots(top, 1), L = dots(low, -1); let best = -1e9, pick = null;
-      for (let y = -.5; y <= .3; y += .05) { const t = place(T, { r: .86, low: y + .05 }), l = place(L, { r: .9, low: -y + .05 }); if (!(t.k > 0 && l.k > 0)) continue; const v = Math.log(t.k) + 1.2 * Math.log(l.k); if (v > best) { best = v; pick = [t, { k: l.k, map: ([x, y]) => { const [a, b] = l.map([x, -y]); return [a, -b]; } }]; } }
+      for (let y = -.5; y <= .3; y += .05) { const t = place(T, { r: .86, low: y + .075 }), l = place(L, { r: .9, low: -y + .075 }); if (!(t.k > 0 && l.k > 0)) continue; const v = Math.log(t.k) + 1.2 * Math.log(l.k); if (v > best) { best = v; pick = [t, { k: l.k, map: ([x, y]) => { const [a, b] = l.map([x, -y]); return [a, -b]; } }]; } }
       if (pick) jobs.push([top, pick[0]], [low, pick[1]]);
     }
   }
   if (!jobs.length) jobs.push([specks(ink.ink), null]);
   if (!jobs[0][0].length) throw new Error('I could not find a shape in that picture. One on a plain background works best.');
-  for (const [groups, set] of jobs) {
+  const first = [], tight = new Set();                // the lines of an emblem: small ones only where there is room
+  for (const [turn, [groups, set]] of jobs.entries()) {
   const spot = l => set || place(dots(l, 1), { r: .84, low: -1 });
   const across = c => { let a = 1e9, b = 1e9, e = 0, f = 0; for (const i of c) { const x = i % W, y = i / W | 0; a = Math.min(a, x); e = Math.max(e, x); b = Math.min(b, y); f = Math.max(f, y); } return Math.hypot(e - a, f - b); };
   const small = .22 - .16 * detail;
@@ -234,11 +235,19 @@ export function trace(picture, { look = 'auto', detail = .5, swap = false } = {}
   for (const c of groups) if (!stay.includes(c)) {
     // The dot of an i is small too, but it is missed.
     const a = across(c) * u; let x = 0, y = 0; for (const i of c) { x += i % W; y += i / W | 0; }
-    if (a > .035 && c.length * u * u > .5 * a * a) dabs.push({ at: box.map([x / c.length, y / c.length]), r: Math.max(.008, a / 2 - .05) }); else left++;
+    if (set && !turn && a > .05) stay.push(c);
+    else if (a > .035 && c.length * u * u > .5 * a * a) dabs.push({ at: box.map([x / c.length, y / c.length]), r: Math.max(.008, a / 2 - .05) }); else left++;
   }
   const from = out.length;
   const taken = new Uint8Array(W * H); for (const c of groups) for (const i of c) taken[i] = 1;
   const queue = stay.map(cells => ({ cells }));
+  if (whole && !turn) {
+    // The emblem as one shape: its parts grown together, the holes in it filled, and a line round that.
+    const all = new Uint8Array(W * H); for (const c of stay) for (const i of c) all[i] = 1;
+    const reach = .05 / u, near = depth(all.map(v => v ? 0 : 1), W, H), big = near.map(v => v <= reach ? 1 : 0), air = new Uint8Array(W * H).fill(1); for (let i = 0; i < big.length; i++) if (big[i]) air[i] = 0;
+    for (const c of parts({ ink: air, W, H })) if (!c.some(i => i % W < 2 || i % W > W - 3 || i < 2 * W || i > (H - 2) * W)) for (const i of c) big[i] = 1;
+    const d = depth(big, W, H); for (const p of rims(d, W, H, reach * .8)) if (long(p) * u > .5) { const q = soft(simpler(smooth(p, 3), .5).map(box.map)); q.first = true; first.push(q); }
+  }
   for (const { cells, inner } of queue) {
     const m = new Uint8Array(W * H); for (const i of cells) m[i] = 1;
     const d = depth(m, W, H); let deep = 0, wide = 0;
@@ -300,15 +309,30 @@ export function trace(picture, { look = 'auto', detail = .5, swap = false } = {}
       out.push(simpler(p, .5));
     }
   }
-  for (let i = from; i < out.length; i++) out[i] = soft(out[i].map(box.map));
+  for (let i = from; i < out.length; i++) { out[i] = soft(out[i].map(box.map)); if (set && !turn) tight.add(out[i]); }
   }
   if (!out.length) throw new Error('Everything in that picture is too small for the ball. Try more detail, or crop it closer.');
   // The second of two lines that run side by side fills in the first, so only the longer one stays.
-  const lines = [...out].sort((a, b) => long(b) - long(a)), kept = [];
+  const lines = [...out, ...first].sort((a, b) => (b.first ? 1 : 0) - (a.first ? 1 : 0) || long(b) - long(a)), kept = [];
   const fine = p => { const o = [p[0]]; for (let i = 1; i < p.length; i++) { const n = Math.max(1, Math.ceil(dist(p[i], p[i - 1]) / .02)); for (let j = 1; j <= n; j++) o.push([p[i - 1][0] + (p[i][0] - p[i - 1][0]) * j / n, p[i - 1][1] + (p[i][1] - p[i - 1][1]) * j / n]); } return o; };
-  let shut = 0;
+  const way = (l, i) => { const a = l[Math.max(0, i - 2)], b = l[Math.min(l.length - 1, i + 2)], n = dist(a, b) || 1; return [(b[0] - a[0]) / n, (b[1] - a[1]) / n]; };
+  let shut = 0, held = 0;
   for (const line of lines) {
-    const p = fine(line), way = (l, i) => { const a = l[Math.max(0, i - 2)], b = l[Math.min(l.length - 1, i + 2)], n = dist(a, b) || 1; return [(b[0] - a[0]) / n, (b[1] - a[1]) / n]; };
+    if (tight.has(line)) {
+      // Where it lies against one already there it would only dig that one up. It may still start from one.
+      const p = fine(line), close = p.map((q, i) => { const w = way(p, i); return kept.some(k => k.some((z, j) => { const l = dist(z, q); if (l >= .1) return false; const v = way(k, j); return l < (Math.abs(v[0] * w[0] + v[1] * w[1]) > .85 ? .08 : .1); })); }), L = long(p); let run = [], parts = [];
+      const near = q => { let b = null, d = .1; for (const k of kept) for (const z of k) { const l = dist(z, q); if (l < d) { d = l; b = z; } } return b; };
+      for (let i = 0; i <= p.length; i++) { if (i < p.length && !close[i]) run.push(i); else { if (run.length) parts.push(run); run = []; } }
+      if (parts.length && parts.length < 3 && parts.reduce((t, a) => t + a.length, 0) > p.length * .75) parts = [[parts[0][0], parts.at(-1).at(-1)]].map(([a, b]) => Array.from({ length: b - a + 1 }, (_, i) => a + i));
+      for (const a of parts) {
+        const q = a.map(i => p[i]), l = long(q); if (l < (a.length === p.length ? .03 : .09)) { if (L > .1) shut++; continue; }
+        // Reach back to the line it came from, so that the two still meet.
+        const back = a[0] > 0 && near(p[a[0] - 1]), on = a.at(-1) < p.length - 1 && near(p[a.at(-1) + 1]);
+        held += l; kept.push([...(back ? [back] : []), ...q, ...(on ? [on] : [])]);
+      }
+      continue;
+    }
+    const p = fine(line);
     // Only lines that run alongside count: the bar of an A meets its legs, it does not follow them.
     const by = p.map((q, i) => { const w = way(p, i); return kept.some(k => k.some((z, j) => { const l = dist(z, q); if (l >= .085) return false; const v = way(k, j); return Math.abs(v[0] * w[0] + v[1] * w[1]) > .6; })); });
     let i = 0, some = [];
@@ -320,5 +344,7 @@ export function trace(picture, { look = 'auto', detail = .5, swap = false } = {}
     let up = 0; while (up < .12 && kept.some(k => k.some(z => dist(z, [x, y + up]) < .1 + r))) up += .01;
     if (up < .12 && Math.hypot(x, y + up) < .88) kept.push(Array.from({ length: 13 }, (_, i) => [x + r * Math.cos(i * Math.PI / 6), y + up + r * Math.sin(i * Math.PI / 6)])); else left++;
   }
-  return { lines: kept.map(p => simpler(p, .0015)), left, close: shut };
+  // Too much of an emblem had no room: start again from its outline.
+  if (!whole && tight.size) { let had = 0; for (const l of tight) had += long(l); if (had && held / had < .72) return trace(picture, { look, detail, swap }, true); }
+  return { lines: kept.map(p => simpler(p, .0015)), left, close: shut, crowded: whole };
 }

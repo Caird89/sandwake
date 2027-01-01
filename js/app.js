@@ -13,7 +13,7 @@ import { MSG, effort } from './letters.js';
 import { trace, filling } from './trace.js';
 
 const MIN_PER = .142;                       // see drawMins
-const BUILD = '20270101-words1';
+const BUILD = '20270101-logo4';
 const $ = q => document.querySelector(q), $$ = q => [...document.querySelectorAll(q)];
 const sleep = ms => new Promise(ok => setTimeout(ok, ms));
 const count = n => n.toLocaleString();
@@ -2743,7 +2743,7 @@ function logoTrace() {                    // find the lines again; what was tapp
   try {
     const t = trace(logo.picture, { look: logo.look, detail: $('#logoDetail').value / 100 });
     Object.assign(logo, { raw: t.lines, off: [] });
-    $('#logoSays').textContent = 'Tap a line to remove it. Tap it again to bring it back.' + (t.left ? ` ${t.left === 1 ? 'One part was' : `${t.left} parts were`} too small and left out.` : '');
+    $('#logoSays').textContent = 'Tap a line to remove it. Tap it again to bring it back.' + (t.left ? ` ${t.left === 1 ? 'One part was' : `${t.left} parts were`} too small and left out.` : '') + (t.crowded ? ' This emblem has finer detail than the ball can draw, so you get its outline and the lines that fit.' : '');
   } catch (e) { Object.assign(logo, { raw: [], off: [] }); $('#logoSays').textContent = e.message; }
   logoFit();
 }
