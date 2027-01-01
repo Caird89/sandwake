@@ -170,7 +170,7 @@ export const MSG = (() => {
   // however small they are (close letters filled each other in real sand).
   const APART = .12, BELOW = .15;
   // Letters with many uprights stay this wide when the rest get narrow, as far as that is at most .6 over their share.
-  const LEAST = { W: .36, M: .30, N: .17, G: .19, w: .30, m: .30, Ж: .30, Ш: .30, Щ: .34, Ю: .30, Ф: .26, Ы: .26, И: .17, Й: .17, М: .30 };
+  const LEAST = { W: .36, M: .30, N: .17, G: .19, H: .20, w: .30, m: .30, Ж: .30, Ш: .30, Щ: .34, Ю: .30, Ф: .26, Ы: .26, И: .17, Й: .17, М: .30 };
   const wide = (c, w, sx) => Math.max(w * sx, Math.min(LEAST[c] || 0, w * sx * 1.6));
   // How wide the letters of a line may be to fill `room`: gaps as wide as APART where they fit, and never less than a good half letter.
   function fill(m, room, most) {
