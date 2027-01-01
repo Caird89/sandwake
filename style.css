@@ -17,7 +17,9 @@ svg.ic .f{fill:currentColor}
 /* ---- top, middle and bottom of the screen */
 #app{position:relative;max-width:560px;margin-inline:auto}
 header{position:sticky;inset-block-start:0;z-index:20;display:flex;justify-content:space-between;align-items:center;
-  padding:calc(12px + env(safe-area-inset-top,0px)) 16px 10px;background:linear-gradient(var(--glow2) 76%,transparent)}
+  padding:calc(12px + env(safe-area-inset-top,0px)) 16px 10px;background:transparent;transition:background .25s;border-bottom:1px solid transparent}
+/* Clear at the top of a page; a plain bar once something slides under it. */
+.down header{background:color-mix(in srgb,var(--glow2) 30%,#0c2125f2);border-bottom-color:var(--line);backdrop-filter:blur(16px)}
 .brand b{font-size:17px;font-weight:650;letter-spacing:-.015em}
 .link{display:inline-flex;align-items:center;gap:8px;min-height:36px;padding:0 14px;border:1px solid var(--line2);border-radius:18px;
   background:var(--surface);color:var(--dim);font-size:13px;font-weight:560;white-space:nowrap}
@@ -492,3 +494,13 @@ details.adv[open]>summary::after{content:"\2212"}
 #v-table #nowName{color:#fff;background:none;-webkit-text-fill-color:#fff;text-shadow:0 1px 10px #0008}
 @media (min-width:720px){#v-table .stage .ring{--g:calc(min(74vw,45vh,600px)*.19)}}
 @media (min-width:720px) and (orientation:landscape){#v-table .stage .ring{--g:44px}#v-table.active{column-gap:64px}}
+
+/* No picture kept for this one: quiet rings of raked sand instead of a dead disc. */
+.tile>.ph,.cover .fan>div,#v-patterns .tile .ph,.dgrid .ph{background:radial-gradient(circle,#1b3e44 0 24%,transparent 25%),repeating-radial-gradient(circle,#17363b 0 5px,#1f464c 7px 9px,#17363b 11px)}
+.cover .fan>div{font-size:0}
+#modes{display:grid;grid-template-columns:repeat(6,minmax(0,1fr))}
+#modes button{grid-column:span 2;padding:0 6px}
+#modes button:nth-child(n+4){grid-column:span 3}
+/* A shelf with nothing on it says what it is for. */
+.rows [data-sec=msg]:has(#msgGrid:empty) #msgInfo,.rows [data-sec=mine]:has(#mineGrid:empty) #mineInfo{display:block;margin:4px 0 0}
+.rows [data-sec]:has(.galGrid:empty) .galGrid:empty{display:none}

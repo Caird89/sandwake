@@ -13,7 +13,7 @@ import { MSG, effort } from './letters.js';
 import { trace, filling } from './trace.js';
 
 const MIN_PER = .142;                       // see drawMins
-const BUILD = '20261231-bars1';
+const BUILD = '20261231-look1';
 const $ = q => document.querySelector(q), $$ = q => [...document.querySelectorAll(q)];
 const sleep = ms => new Promise(ok => setTimeout(ok, ms));
 const count = n => n.toLocaleString();
@@ -381,6 +381,8 @@ function showNextInk(s) {
   ring.classList.toggle('soon', on);
   if (on) ring.style.setProperty('--next', next[1]);
 }
+const slid = () => document.documentElement.classList.toggle('down', scrollY > 6);
+addEventListener('scroll', slid, { passive: true }); slid();
 function setGlow(s) {
   showNextInk(s);
   const root = document.documentElement.style, { r = 0, g = 0, b = 0 } = s?.rgb || {}, top = Math.max(r, g, b), bar = document.querySelector('meta[name=theme-color]');
@@ -2532,7 +2534,7 @@ async function renderMine() {
   $('#mineGrid').replaceChildren(...items.map(it => galTile(it, viewDesign)));
   $('#mineInfo').textContent = items.length
     ? 'Only on this phone. Tap one to put it on the table.'
-    : 'Personal designs, kept only on this phone. Tap Add and pick the My pictures file.';
+    : 'Personal designs, kept only on this device. Tap Add and pick the My pictures file.';
   filterPatterns();
 }
 $('#btnWriteMsg').addEventListener('click', () => { go('studio'); $('#srcSeg button[data-src=message]').click(); $('#msgText').focus(); });
@@ -3263,7 +3265,7 @@ function build() {
 }
 function showSize() {
   const n = work.points?.length || 0, secs = Math.ceil(n / 40) * .13 + 5;
-  $('#workSize').textContent = n ? `${count(n)} points, about ${secs < 90 ? `${Math.round(secs)} seconds` : `${Math.round(secs / 60)} minutes`} to upload and ${(m => m < 1.5 ? 'a minute' : `${Math.round(m)} minutes`)(drawMins({ geometry: pack(work.points) }))} to draw at full speed` : '';
+  $('#workSize').textContent = n ? `${count(n)} points, about ${secs < 90 ? `${Math.round(secs)} seconds` : `${Math.round(secs / 60)} minutes`} to upload and ${(m => m < 1.5 ? 'a minute' : `${Math.round(m)} minutes`)(drawMins({ geometry: pack(work.points) }))} to draw at full speed.` : '';
 }
 // The sand as it will lie, right way up whatever the settings for the table are.
 let trayNo = 0;
