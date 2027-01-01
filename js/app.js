@@ -14,7 +14,7 @@ import { MSG, effort } from './letters.js';
 import { trace, filling } from './trace.js';
 
 const MIN_PER = .142;                       // see drawMins
-const BUILD = '20270101-h1';
+const BUILD = '20270101-i1';
 const $ = q => document.querySelector(q), $$ = q => [...document.querySelectorAll(q)];
 const sleep = ms => new Promise(ok => setTimeout(ok, ms));
 const count = n => n.toLocaleString();
@@ -3472,6 +3472,31 @@ async function sendWork(thenPlay) {
   } catch (e) { oops(e); }
   finally { work.busy = false; stopper = null; freeButtons(); setTimeout(() => { if (!work.busy) $('#sendBox').classList.add('hidden'); }, 2000); }
 }
+// Passes from the rim inwards, to spread sand that has crept outward. Kept on the table once sent.
+async function levelSand() {
+  if (!linked() || work.busy || !idle()) return;
+  const name = 'Level the sand', had = shelf.find(q => (q.design === 'level' || q.name === name) && deck.slots.includes(q.slot));
+  if (had && deck.now?.motion === 1 && deck.now.id === had.slot) { hint('It is levelling now'); return; }
+  if (!await sure('Level the sand?', 'It draws over what is in the sand now and takes about 29 minutes.', 'Level it')) return;
+  const says = $('#levelSays'), tell = words => { says.textContent = words; says.classList.toggle('hidden', !words); };
+  work.busy = true; freeButtons(); $('#btnLevel').disabled = true;
+  try {
+    let slot = had?.slot;
+    if (!slot) {
+      const got = await fetch('./gallery/level.thr'); if (!got.ok) throw new Error('The levelling path did not download');
+      const points = toPoints(readTrack(await got.text()).rows, lay());
+      slot = freeNumber(deck.slots, shelf.map(q => q.slot));
+      if (!slot) throw new Error('No free slot left on the table');
+      const told = deck.seen.slotsAll;
+      await sendPattern({ slot, name, points, source: 'file', sourceName: name, design: 'level', onProgress: p => tell(`Sending ${Math.round(p.part * 100)}%. Stay near the table.`) });
+      await deck.until(() => deck.seen.slotsAll > told, 1500);
+    }
+    tell('');
+    await playSlot(slot);
+  } catch (e) { tell(''); oops(e); }
+  finally { work.busy = false; $('#btnLevel').disabled = false; freeButtons(); }
+}
+$('#btnLevel').addEventListener('click', levelSand);
 // How far apart the rake lines lie, for everything this app rakes itself.
 MSG.quick(!!settings.quick);
 const setQuick = on => { keep({ quick: on }); MSG.quick(on); flip($('#swQuick'), on); };
