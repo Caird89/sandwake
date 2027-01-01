@@ -541,6 +541,7 @@ details.adv[open]>summary::after{content:"\2212"}
 #photoPad{cursor:grab}#photoPad:active{cursor:grabbing}
 #photoWork.hidden~*{display:none}
 #btnDrawRub.on{background:#1d4c4b;color:var(--sand);border-color:var(--sand-dim)}
+a.btn{text-decoration:none;color:var(--text)}
 /* sending every design at once belongs to the Designs page; on the others only its progress shows */
 #v-patterns:not(.designs) #btnAll,#v-patterns:not(.designs) #allBar.hidden~#allNote{display:none}
 /* ready-made playlists, two to a row on a phone */

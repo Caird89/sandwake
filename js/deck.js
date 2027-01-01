@@ -2,6 +2,7 @@
 // and storing patterns. What it is doing right now is in `now`.
 import { say, read, reply, never, asHex, Ear, hexOf, LIST_ROOM, TOPIC, ANSWER } from './words.js';
 import { pages } from './route.js';
+import { viaHelper } from './helper.js';
 
 const rest = ms => new Promise(done => setTimeout(done, ms));
 const short = id => `0000${id}-0000-1000-8000-00805f9b34fb`;
@@ -20,7 +21,8 @@ export class Deck extends EventTarget {
 
   get names() { return this.lists.map(l => l.name); }
   get label() { return this.#gadget?.name || 'your table'; }
-  static get possible() { return Boolean(globalThis.navigator?.bluetooth); }
+  static helper = false;                      // true: through the helper program on this computer
+  static get possible() { return Deck.helper || Boolean(globalThis.navigator?.bluetooth); }
 
   tell(what, detail = {}) { this.dispatchEvent(new CustomEvent(what, { detail })); }
   note(kind, text) {
@@ -44,8 +46,9 @@ export class Deck extends EventTarget {
 
   // ---- linking
   async known() {
+    if (Deck.helper) return true;
     if (this.#askAgain) return null;
-    if (this.#gadget) return this.#gadget;
+    if (this.#gadget && this.#gadget.id !== 'helper') return this.#gadget;
     try {
       const id = localStorage.getItem(LAST), all = id ? await navigator.bluetooth.getDevices?.() : null;
       return all?.find(g => g.id === id) || null;
@@ -67,15 +70,16 @@ export class Deck extends EventTarget {
   }
   async link({ quiet = false } = {}) {
     if (!Deck.possible) throw new Error('This browser cannot use Bluetooth.');
-    let gadget = await this.known();
+    const helped = Deck.helper;
+    let gadget = helped ? viaHelper(!quiet) : await this.known();      // asked for by hand, it takes the table from another page
     const wasKnown = Boolean(gadget);
     gadget ??= await navigator.bluetooth.requestDevice({ acceptAllDevices: true, optionalServices: HOMES.map(short) });
     this.#gadget = gadget;
     gadget.ongattserverdisconnected = () => this.#lost();
     this.tell('link', { step: 'dialling' });
     let server;
-    try { server = await this.#dial(gadget, wasKnown); } catch (why) {
-      if (quiet || !wasKnown) throw why;
+    try { server = helped ? await this.#turn(() => gadget.gatt.connect()) : await this.#dial(gadget, wasKnown); } catch (why) {
+      if (quiet || !wasKnown || helped) throw why;
       this.#askAgain = true; this.#gadget = null;                  // next time, let the person pick it again
       throw new Error('Could not reach the table. Tap Connect to pick it again.');
     }
@@ -85,7 +89,7 @@ export class Deck extends EventTarget {
     this.#ears.oncharacteristicvaluechanged = e => { const v = e.target.value; for (const m of this.#ear.hear(new Uint8Array(v.buffer, v.byteOffset, v.byteLength))) this.#take(m); };
     await this.#turn(() => this.#ears.startNotifications());
     this.online = true; this.chosenOff = false; this.#askAgain = false;
-    try { localStorage.setItem(LAST, gadget.id); } catch {}
+    if (!helped) try { localStorage.setItem(LAST, gadget.id); } catch {}
     // It calls out by itself and is answered as it is heard. Only a silent one is spoken to first.
     if (!await this.until(() => this.heard > before || !this.online, 2600)) await this.send(say.here(), 'hello');
     if (!await this.until(() => this.ready || !this.online, 12000)) { await this.send(say.here(), 'hello again'); await this.until(() => this.ready || !this.online, 6000); }

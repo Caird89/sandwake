@@ -24,10 +24,12 @@ An app for HoMedics Drift sand tables, over Bluetooth. There is no account and n
 - **Breathe** along with the lamp, and keep a **sand diary**
 - **Playlists and random play** that can wait between pictures, so each one stays in the sand for a while
 - **Tells you** when a picture gets stuck, or when the table stops by itself after 8 hours
+- **Level the sand** when it has crept to the edge
+- **Connects by itself on Windows**, with a small helper program from Settings
 - **Draw live (experimental):** the table follows your finger in short pieces, starting some seconds behind
 - **Which way is up?** Match a picture to the sand and it tells you how far your table is turned. It can turn the pictures already on the table too
 - **Phone and computer together:** both keep the same pictures, messages and diary through one file in a folder you already share
-- **Pattern files from a link:** paste one, or open Sandwake with `#add=` and the link
+- **Pattern files** (`.thr`) and SVG line drawings, chosen or from a link: paste one, or open Sandwake with `#add=` and the link
 
 ## Use it
 
@@ -50,6 +52,8 @@ It is made and tested on the 16 inch ST-300. Other sizes may work but have not b
 | `js/trace.js` | The logo maker: from a flat picture to lines |
 | `js/photo.js` | From a photo to bold lines |
 | `js/live.js` | Drawing live |
+| `js/helper.js` | The link through the helper program, for computers |
+| `helper/` | That program (Python) and its installer for Windows |
 | `js/keep.js` | What is kept on the phone, backup and restore |
 | `js/app.js` | The screens |
 | `gallery/` | Designs made for this app: points the ball follows (`.thr`), or lines that the app rakes itself (`.json`) |

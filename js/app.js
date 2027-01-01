@@ -12,6 +12,7 @@ import { SHAPES, drawShape, fromSVG, fromPhoto } from './shapes.js';
 import { photoLines, grooves } from './photo.js';
 import { MSG, effort } from './letters.js';
 import { trace, filling } from './trace.js';
+import { helper } from './helper.js';
 
 const MIN_PER = .142;                       // see drawMins
 const BUILD = '20270101-j1';
@@ -177,7 +178,7 @@ $('#tableName').addEventListener('change', () => { keep({ tableName: $('#tableNa
 // unfinished. While the phone is running the light or an evening it also tries from
 // the background.
 let rejoinTries = 0, rejoinId = 0;
-const mustRejoin = () => Boolean(settings.eve?.on || settings.pulse || settings.run || turnStop || liveRun?.on || mornSoon());
+const mustRejoin = () => Boolean(Deck.helper || settings.eve?.on || settings.pulse || settings.run || turnStop || liveRun?.on || mornSoon());
 async function rejoin() {
   const id = ++rejoinId;
   if (deck.chosenOff || deck.online || (document.hidden && !mustRejoin())) return;
@@ -189,6 +190,19 @@ async function rejoin() {
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !deck.online) { rejoinTries = 0; rejoin(); } });
 deck.addEventListener('link', e => { if (e.detail.step === 'gone') { rejoinTries = 0; tick(2000, false).then(rejoin); } });
+
+// A small program on this computer can hold the link, so that nobody has to press Connect here.
+Deck.helper = helper.on;
+$('#setHelp').classList.toggle('hidden', !/Windows/.test(navigator.userAgent) && !helper.on);
+const showHelp = () => { $('#helpShort').textContent = Deck.helper ? 'On' : ''; };
+onFlip($('#swHelp'), helper.on, async on => {
+  if (work.busy) { flip($('#swHelp'), !on); hint(WAIT_UP, true); return; }
+  deck.unlink();
+  Deck.helper = helper.on = on; showHelp(); linkLook('off');
+  if (on) { await sleep(1500); deck.chosenOff = false; connect(); }      // the browser lets go of the table first
+  else hint('Press Connect to link the usual way');
+});
+showHelp();
 
 // ======== back button
 
@@ -3738,5 +3752,5 @@ slideTo('#sldSpeed', '#saysSpeed', percent, settings.lastSpeed ?? 40);
 slideTo('#sldLamp', '#saysLamp', percent, settings.lastBrightness);
 linkLook('off');
 navigator.serviceWorker?.register('./sw.js').catch(() => { /* it only means no offline copy */ });
-connect({ auto: true });
+if (Deck.helper) rejoin(); else connect({ auto: true });
 linkInAddress();
