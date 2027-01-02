@@ -508,7 +508,9 @@ export const MSG = (() => {
     const visit = (h, at) => rows.push(at(h.x), ...h.w, at(h.x));
     for (let i = 0; i < 200; i++) { const a = Math.PI / 2 + TAU * i / 199; rows.push([Math.cos(a), Math.sin(a)]); }
     let dir = 1;
-    for (let v = .999; v > -1; v -= wider && !lift ? .035 : .021) {
+    // Rows raked to and fro lie in pairs in real sand, as the ball is always a little to one side of the way it goes. Each
+    // there and back on one track comes out even (seen side by side on a real table), and can be further from the next.
+    for (let v = lift ? .97 : .999; v > -1; v -= lift ? .034 : wider ? .035 : .021) {
       const w = Math.sqrt(Math.max(1 - v * v, 1e-6)), here = [];
       const at = u => lift ? inside(u, bend(u, v) + lift(u, v) * Math.sqrt(Math.max(0, Math.min(1, (1 - Math.abs(u) / w) / .04)))) : [u, bend(u, v)];
       for (let i = todo.length; i--;) if (todo[i].y - UNDER >= v) { const [h] = todo.splice(i, 1); here.push(h); for (const [l, r] of h.feet) bends.push({ l, r, y: h.y }); }
@@ -521,12 +523,14 @@ export const MSG = (() => {
         rows.push(at(u));
       }
       for (; k < here.length; k++) visit(here[k], at);
-      dir = -dir;
+      if (lift) for (let i = n; i--;) rows.push(at(dir * (-w + 2 * w * i / (n - 1))));
+      else dir = -dir;
     }
     let p = rows;
-    if (lift && widestGap(p) > .032) {   // plain rows leave no gap, only a sliver where they bend round a foot
-      // a plain sweep first, so nothing old is left
-      const n = Math.floor(1 / .034), pre = [];
+    if (lift) for (let i = 0, [x, y] = rows.at(-1), b = Math.atan2(y, x); i <= 200; i++) rows.push([Math.cos(b + TAU * i / 200), Math.sin(b + TAU * i / 200)]);      // a clean rim, where the ball stays
+    if (lift && widestGap(p) > .058) {   // plain rows leave no gap, only a sliver where they bend round a foot
+      // a quick sweep first, so nothing old is left
+      const n = Math.floor(1 / .055), pre = [];
       for (let i = 0, N = n * 170; i < N; i++) { const f = i / (N - 1), a = f * n * TAU + Math.PI / 2; pre.push([f * Math.cos(a), f * Math.sin(a)]); }
       p = pre.concat(rows);
     }

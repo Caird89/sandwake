@@ -8,14 +8,16 @@ import { readTrack, toPoints, relay, pack, unpack } from './route.js';
 import { LiveDraw, SLOTS } from './live.js';
 import { Deck } from './deck.js';
 import { patterns, use, freeNumber, OWN_FROM, OWN_TO, readSettings, writeSettings, bundle, unbundle, gone, linkedFile, linkFile, matchUp, SHARED } from './keep.js';
+import { findPeople, frameOn, portraitLines, fetched } from './portrait.js';
+import { findSubject, tapSubject, frameSubject, subjectLines, got } from './subject.js';
 import { SHAPES, drawShape, fromSVG, fromPhoto } from './shapes.js';
-import { photoLines, photoShapes, grooves } from './photo.js';
+import { photoLines, grooves } from './photo.js';
 import { MSG, effort } from './letters.js';
 import { trace, filling } from './trace.js';
 import { helper } from './helper.js';
 
 const MIN_PER = .142;                       // see drawMins
-const BUILD = '20270102-a1';
+const BUILD = '20270102-c1';
 const $ = q => document.querySelector(q), $$ = q => [...document.querySelectorAll(q)];
 const sleep = ms => new Promise(ok => setTimeout(ok, ms));
 const count = n => n.toLocaleString();
@@ -2487,6 +2489,7 @@ function renderNew() {
       t.dataset.group = name;
       if (it.group === 'Jan 2') { t.dataset.fresh = ''; t.querySelector('.id').textContent = `New, ${minsOf(it)} min`; }
       if (b) { t.dataset.also = `${b.name}|g:${b.id}`; t.querySelector('.id').textContent = `${it.minutes} min, 2 versions`; }
+      if (b?.group === 'Jan 2' && it.group !== 'Jan 2') { t.dataset.fresh = ''; t.querySelector('.id').textContent = `New bold version, ${minsOf(b)} min`; }
       kids.push(t);
     }
   }
@@ -3188,13 +3191,33 @@ for (const [what, over] of [['dragenter', true], ['dragover', true], ['dragleave
 fileSpot.addEventListener('drop', e => openFile(e.dataTransfer.files[0]));
 pickFile.addEventListener('change', () => openFile(pickFile.files[0]));
 // The photo being turned into sand: the picture, which part of it fills the table, and the lines found in it.
-let photo = null, photoSoon = 0;
-const photoPad = $('#photoPad'), shaded = () => $('#photoStyle .on').dataset.style === 'shade';
+let photo = null, photoSoon = 0, photoAuto = false;
+const photoPad = $('#photoPad'), photoStyle = () => $('#photoStyle .on').dataset.style, shaded = () => photoStyle() === 'shade';
+function photoPick(style) {
+  $$('#photoStyle button').forEach(x => x.classList.toggle('on', x.dataset.style === style));
+  $('#photoLineKnobs').classList.toggle('hidden', shaded()); $('#photoShadeKnobs').classList.toggle('hidden', !shaded());
+  $('#photoTip').textContent = style === 'subject' ? 'Tap something else to add it, tap it again to take it away. Drag to move, pinch or slide to zoom.' : 'Drag to move it, pinch or slide to zoom.';
+  $('#photoWordsRow').classList.toggle('hidden', style !== 'portrait'); $('#photoDetailRow').classList.toggle('hidden', style === 'portrait');
+}
+// A portrait has a picture and a framing of its own; each style keeps where it was left.
+function photoSide(side) {
+  if (photo.side === side) return;
+  (photo.left ||= {})[photo.side] = { zoom: photo.zoom, at: photo.at }; photo.side = side;
+  photo.pic = side === 'people' ? photo.people.picture || photo.whole : photo.whole;
+  Object.assign(photo, photo.left[side] || (side === 'people' ? frameOn(photo.people, !!photoRow()) : side === 'thing' ? frameSubject(photo.whole, photo.things) : { zoom: 1, at: [0, 0] })); showZoom();
+}
+// One row under the faces, as large as fits. False if there are too many letters.
+function photoRow() {
+  const t = $('#photoWords').value.trim(); if (!t) return null;
+  for (const [y, h] of [[-.74, .24], [-.70, .26], [-.64, .26]]) { const r = MSG.row(t, y, h); if (r?.length) return { lines: r, low: y + h + .11 }; }
+  return false;
+}
 async function takePhoto(file) {
   const bmp = await createImageBitmap(file), k = Math.min(1, 1200 / Math.max(bmp.width, bmp.height)), c = document.createElement('canvas');
   c.width = Math.max(1, Math.round(bmp.width * k)); c.height = Math.max(1, Math.round(bmp.height * k));
   const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.imageSmoothingQuality = 'high'; g.drawImage(bmp, 0, 0, c.width, c.height);
-  photo = { file, pic: c, at: [0, 0], zoom: 1, lines: [] };
+  photo = { file, pic: c, whole: c, side: 'whole', at: [0, 0], zoom: 1, lines: [] };
+  if (photoAuto) photoPick('portrait');          // it fell back to lines for the photo before, not because someone asked
   $('#photoZoom').value = 100; $('#photoZoomVal').textContent = '100%';
 }
 function photoCut(Z) {                    // the part inside the circle, as a square picture
@@ -3214,15 +3237,41 @@ function paintPhoto() {
 }
 async function photoRows() {
   photo.lines = []; paintPhoto(); await sleep(20);
+  if (shaded()) photoSide('whole');
   if (shaded()) return fromPhoto(photoCut(600), { lines: +$('#imgTurns').value, depth: +$('#imgAmp').value / 100, flip: $('#swInvert').classList.contains('on') });
-  const how = { detail: $('#photoDetail').value / 100, zoom: photo.zoom, at: photo.at };
-  if ($('#photoStyle .on').dataset.style === 'shapes') {
-    const { lines, dark } = photoShapes(photo.pic, how);
-    if (!lines.length) throw new Error('No clear shapes in that part of the photo. Something dark on a light background works best.');
-    photo.lines = lines; paintPhoto();
-    return MSG.rowsOf(MSG.sketch(lines, dark).p);
+  if (photoStyle() === 'portrait') {
+    if (photo.people === undefined) {
+      const mine = photo; $('#fileSays').textContent = fetched() ? 'Looking for faces\u2026' : 'Getting the face finder, about 8 MB, the first time only\u2026'; await sleep(20);
+      let found = null, lost = false; try { found = await findPeople(mine.whole); } catch (e) { console.warn(e); lost = true; }
+      mine.people = found?.faces.length ? found : lost ? undefined : null; if (mine !== photo) return [];
+      if (lost) hint('Could not get the face finder, so faces are left out. Check your internet and tap Portrait to try again.', true);
+      else if (!mine.people) hint('No face found, so this is the main thing in the photo');
+    }
+    if (photo.people) {
+      photoSide('people'); const row = photoRow(), lines = portraitLines(photo.people, { zoom: photo.zoom, at: photo.at, low: row ? row.low : -1 });
+      if (row === false) hint('Too many letters for one row. Up to about 8 fit.', true);
+      if (!lines.length) throw new Error('The face is outside the circle. Drag it back to the middle.');
+      photo.lines = [...lines, ...(row ? row.lines : [])]; paintPhoto();
+      return MSG.rowsOf(MSG.sketch(photo.lines).p);
+    }
+    photoPick('subject'); photoAuto = true;
   }
-  const found = photoLines(photo.pic, how);
+  const how = () => ({ detail: $('#photoDetail').value / 100, zoom: photo.zoom, at: photo.at });
+  if (photoStyle() === 'subject') {
+    if (!photo.things) {
+      const mine = photo; $('#fileSays').textContent = got() ? 'Looking for the main thing\u2026' : 'Getting the subject finder, the first time only\u2026'; await sleep(20);
+      try { mine.things = await findSubject(mine.whole); } catch (e) { console.warn(e); } if (mine !== photo) return [];
+      if (!mine.things) { hint('Could not get the subject finder, so it is drawn as lines. Check your internet and tap Subject to try again.', true); photoPick('lines'); photoAuto = true; }
+    }
+    if (photo.things) {
+      photoSide('thing'); if (!photo.things.length) throw new Error('Nothing stands out there. Tap the thing you want drawn.');
+      const lines = subjectLines(photo.pic, photo.things, how());
+      if (!lines.length) throw new Error('It is outside the circle. Drag it back to the middle.');
+      photo.lines = lines; paintPhoto(); return MSG.rowsOf(MSG.sketch(lines).p);
+    }
+  }
+  photoSide('whole');
+  const found = photoLines(photo.pic, how());
   if (!found.length) throw new Error('No clear lines in that part of the photo. Try more detail, or Shading.');
   photo.lines = found; paintPhoto();
   return MSG.rowsOf(MSG.sketch(found).p);
@@ -3277,21 +3326,32 @@ async function openFile(file, again = false) {
 }
 const photoAgain = () => { clearTimeout(photoSoon); photoSoon = setTimeout(() => { if (work.source === 'image' && photo) openFile(photo.file, true); }, 250); };
 $$('#photoStyle button').forEach(b => b.addEventListener('click', () => {
-  $$('#photoStyle button').forEach(x => x.classList.toggle('on', x === b));
-  $('#photoLineKnobs').classList.toggle('hidden', shaded()); $('#photoShadeKnobs').classList.toggle('hidden', !shaded()); photoAgain();
+  photoAuto = false; photoPick(b.dataset.style); if (photo?.people === null && b.dataset.style === 'portrait') photo.people = undefined; photoAgain();
 }));
 onSlide('#photoDetail', '#photoDetailVal', percent, photoAgain);
+let photoHad = false; $('#photoWords').addEventListener('input', () => { clearTimeout(photoSoon); photoSoon = setTimeout(() => {
+  if (!photo?.people) return; const has = !!photoRow(); if (has !== photoHad && photo.side === 'people') { Object.assign(photo, frameOn(photo.people, has)); showZoom(); } photoHad = has; photoAgain(); }, 500); });
+photoPick('portrait');
 const photoMoved = () => {                // never so far that the photo leaves the middle of the circle
   const { pic, at } = photo, s = Math.min(pic.width, pic.height); [pic.width, pic.height].forEach((n, i) => { const most = n / s * photo.zoom; at[i] = Math.max(-most, Math.min(most, at[i])); });
   photo.lines = []; paintPhoto(); photoAgain();
 };
-const photoTo = z => { const was = photo.zoom; photo.zoom = Math.max(.6, Math.min(4, z)); photo.at = photo.at.map(v => v * photo.zoom / was); photoMoved(); };
+const photoTo = z => { const was = photo.zoom; photo.zoom = Math.max(.6, Math.min(8, z)); photo.at = photo.at.map(v => v * photo.zoom / was); photoMoved(); };
 onSlide('#photoZoom', '#photoZoomVal', percent, v => { if (photo) photoTo(v / 100); });
-const showZoom = () => { $('#photoZoom').value = photo.zoom * 100; $('#photoZoomVal').textContent = percent(photo.zoom * 100); };
+const showZoom = () => { $('#photoZoom').value = photo.zoom * 100; $('#photoZoomVal').textContent = percent(Math.round(photo.zoom * 100)); };
 const touching = new Map();
-photoPad.addEventListener('pointerdown', e => { e.preventDefault(); photoPad.setPointerCapture(e.pointerId); touching.set(e.pointerId, [e.clientX, e.clientY]); });
+let photoTap = null;
+photoPad.addEventListener('pointerdown', e => { e.preventDefault(); photoPad.setPointerCapture(e.pointerId); photoTap = touching.size ? null : [e.clientX, e.clientY]; touching.set(e.pointerId, [e.clientX, e.clientY]); });
+photoPad.addEventListener('pointerup', async e => {
+  if (!photoTap || !photo || photoStyle() !== 'subject' || !photo.things || Math.hypot(e.clientX - photoTap[0], e.clientY - photoTap[1]) > 8) return;
+  const r = photoPad.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * 2 - 1, y = 1 - (e.clientY - r.top) / r.height * 2, k = 2 / Math.min(photo.whole.width, photo.whole.height) * photo.zoom, u = ((x + photo.at[0]) / k) / photo.whole.width + .5, v = -((y + photo.at[1]) / k) / photo.whole.height + .5;
+  if (Math.min(u, v, 1 - u, 1 - v) < 0) return; const mine = photo;
+  try { const now = await tapSubject(mine.whole, mine.things, u, v); if (now === mine.things) return hint('Nothing stands out there'); mine.things = now; if (mine !== photo) return; if (now.length) { Object.assign(photo, frameSubject(photo.whole, now)); showZoom(); } photoAgain(); } catch (q) { oops(q); }
+});
 photoPad.addEventListener('pointermove', e => {
   const was = touching.get(e.pointerId); if (!was || !photo) return;
+  if (photoTap && Math.hypot(e.clientX - photoTap[0], e.clientY - photoTap[1]) < 6) return;          // a finger is never quite still
+  photoTap = null;
   const now = [e.clientX, e.clientY], half = photoPad.clientWidth / 2, other = [...touching].find(([id]) => id !== e.pointerId)?.[1], n = touching.size;
   const far = other && Math.hypot(was[0] - other[0], was[1] - other[1]), wide = other && Math.hypot(now[0] - other[0], now[1] - other[1]);
   touching.set(e.pointerId, now);

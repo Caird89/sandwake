@@ -346,16 +346,17 @@
         <div class="note" id="fileSays" style="margin-top:10px"></div>
         <div id="linkRow" class="hidden" style="margin-top:14px"><label class="fld"><span>Or paste a link to one</span><input type="url" id="linkBox" placeholder="https://" autocomplete="off"></label><button class="btn ghost full" id="btnFetch">Get it</button></div>
         <div id="photoKnobs" class="hidden">
-          <div class="seg" id="photoStyle"><button data-style="lines" class="on">Lines</button><button data-style="shapes">Bold shapes</button><button data-style="shade">Shading</button></div>
+          <div class="seg" id="photoStyle"><button data-style="portrait" class="on">Portrait</button><button data-style="subject">Subject</button><button data-style="lines">Lines</button><button data-style="shade">Shading</button></div>
           <div id="photoWork" class="hidden"><canvas id="photoPad" width="720" height="720" role="img" aria-label="Your photo, in the circle of the table. Drag it to move it."></canvas>
-          <div class="note" style="margin:10px 0 0;text-align:center">Drag to move it, pinch or slide to zoom.</div></div>
-          <div class="sl"><div class="top"><b>Zoom</b><span id="photoZoomVal"></span></div><input type="range" id="photoZoom" min="60" max="400" step="5" value="100"></div>
+          <div class="note" id="photoTip" style="margin:10px 0 0;text-align:center">Drag to move it, pinch or slide to zoom.</div></div>
+          <div class="sl"><div class="top"><b>Zoom</b><span id="photoZoomVal"></span></div><input type="range" id="photoZoom" min="60" max="800" step="5" value="100"></div>
           <div id="photoLineKnobs">
-            <div class="sl"><div class="top"><b>Detail</b><span id="photoDetailVal"></span></div><input type="range" id="photoDetail" min="0" max="100" step="5" value="65"></div>
+            <label class="fld" id="photoWordsRow" style="margin-top:14px"><span>Words underneath</span><input type="text" id="photoWords" maxlength="12" placeholder="Short, such as a name" autocomplete="off"></label>
+            <div class="sl" id="photoDetailRow"><div class="top"><b>Detail</b><span id="photoDetailVal"></span></div><input type="range" id="photoDetail" min="0" max="100" step="5" value="65"></div>
             <button class="btn ghost full hidden" id="btnPhotoDraw" style="margin-top:6px">Touch it up by hand</button>
           </div>
           <div id="photoShadeKnobs" class="hidden">
-          <div class="sl"><div class="top"><b>Lines</b><span id="imgTurnsVal"></span></div><input type="range" id="imgTurns" min="40" max="90" step="2" value="62"></div>
+          <div class="sl"><div class="top"><b>Lines</b><span id="imgTurnsVal"></span></div><input type="range" id="imgTurns" min="36" max="66" step="2" value="54"></div>
           <div class="sl"><div class="top"><b>Depth</b><span id="imgAmpVal"></span></div><input type="range" id="imgAmp" min="10" max="100" step="1" value="70"></div>
           <div class="toggle"><div><b>Swap light and dark</b></div><button class="sw" id="swInvert"></button></div>
           </div>

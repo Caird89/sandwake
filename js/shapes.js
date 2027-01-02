@@ -122,8 +122,9 @@ export function fromSVG(text) {
 }
 
 // ---- photos. The sand is raked in even lines that rise over the dark parts, so the
-// picture stands out like a relief. A ball this size cannot do finer shading than that.
-export async function fromPhoto(file, { lines = 62, depth = .5, flip = false } = {}) {
+// picture stands out like a relief. A ball this size cannot do finer shading than that. Each line
+// is raked there and back, which is what keeps them even in real sand.
+export async function fromPhoto(file, { lines = 54, depth = .5, flip = false } = {}) {
   const img = await createImageBitmap(file), N = 300, c = new OffscreenCanvas(N, N), g = c.getContext('2d', { willReadFrequently: true });
   const k = N / Math.min(img.width, img.height);                       // fill the circle, trim the long side
   g.fillStyle = '#fff'; g.fillRect(0, 0, N, N);
@@ -139,11 +140,12 @@ export async function fromPhoto(file, { lines = 62, depth = .5, flip = false } =
   for (let i = 0; i <= lines; i++) {
     const y = .98 - i * gap, w = Math.sqrt(Math.max(0, rim * rim - y * y));
     const row = trace(Math.max(2, Math.ceil(w * 110)), f => {
-      const x = w * (2 * f - 1), edge = Math.min(1, (w - Math.abs(x)) * 12);         // flat again before it meets the rim
+      const x = w * (2 * f - 1), edge = Math.min(1, (w - Math.abs(x)) * 12) * Math.min(1, (y + 1) * 4);         // flat again before it meets the rim
       const q = y + at(x, y) * edge * depth * gap * 6, r = hypot(x, q);
       return r > rim ? [x * rim / r, q * rim / r] : [x, q];
     });
-    xy.push(...(i % 2 ? row.reverse() : row));
+    xy.push(...row, ...row.slice().reverse());
   }
+  const end = Math.atan2(xy.at(-1)[1], xy.at(-1)[0]); xy.push(...trace(200, f => [Math.cos(end + 6.2832 * f), Math.sin(end + 6.2832 * f)]));
   return polar(xy);
 }
