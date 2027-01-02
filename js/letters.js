@@ -510,10 +510,13 @@ export const MSG = (() => {
       const v = lift ? row(w[0]) : y;
       return { w, x, y: v, feet: w.soft ? [] : [[l - .03, x - .04], [x + .04, r + .03]].filter(f => f[1] - f[0] > .06) };
     });
+    // On raised ground the rows are further apart, and bending that far left a splash under each foot, while not bending
+    // at all left the feet thin (both seen side by side in real sand): there they bend less, and more gently.
+    const far = lift ? .105 : FLAT, ramp = lift ? .06 : .03;
     const bend = (u, v) => {
       let y = v;
-      for (const g of bends) if (v > g.y - FLAT && u > g.l - .03 && u < g.r + .03) {
-        const k = Math.max(0, Math.min(1, (u - g.l + .03) / .03, (g.r + .03 - u) / .03)), low = Math.max(g.y - FLAT, -.98 * Math.sqrt(1 - u * u));
+      for (const g of bends) if (v > g.y - far && u > g.l - ramp && u < g.r + ramp) {
+        const k = Math.max(0, Math.min(1, (u - g.l + ramp) / ramp, (g.r + ramp - u) / ramp)), low = Math.max(g.y - far, -.98 * Math.sqrt(1 - u * u));
         if (low < v) y = Math.min(y, v + (low - v) * k * k * (3 - 2 * k));
       }
       return y;
