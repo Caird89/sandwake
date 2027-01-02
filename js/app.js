@@ -9,7 +9,7 @@ import { LiveDraw, SLOTS } from './live.js';
 import { Deck } from './deck.js';
 import { patterns, use, freeNumber, OWN_FROM, OWN_TO, readSettings, writeSettings, bundle, unbundle, gone, linkedFile, linkFile, matchUp, SHARED } from './keep.js';
 import { SHAPES, drawShape, fromSVG, fromPhoto } from './shapes.js';
-import { photoLines, grooves } from './photo.js';
+import { photoLines, photoShapes, grooves } from './photo.js';
 import { MSG, effort } from './letters.js';
 import { trace, filling } from './trace.js';
 import { helper } from './helper.js';
@@ -3215,7 +3215,14 @@ function paintPhoto() {
 async function photoRows() {
   photo.lines = []; paintPhoto(); await sleep(20);
   if (shaded()) return fromPhoto(photoCut(600), { lines: +$('#imgTurns').value, depth: +$('#imgAmp').value / 100, flip: $('#swInvert').classList.contains('on') });
-  const found = photoLines(photo.pic, { detail: $('#photoDetail').value / 100, zoom: photo.zoom, at: photo.at });
+  const how = { detail: $('#photoDetail').value / 100, zoom: photo.zoom, at: photo.at };
+  if ($('#photoStyle .on').dataset.style === 'shapes') {
+    const { lines, dark } = photoShapes(photo.pic, how);
+    if (!lines.length) throw new Error('No clear shapes in that part of the photo. Something dark on a light background works best.');
+    photo.lines = lines; paintPhoto();
+    return MSG.rowsOf(MSG.sketch(lines, dark).p);
+  }
+  const found = photoLines(photo.pic, how);
   if (!found.length) throw new Error('No clear lines in that part of the photo. Try more detail, or Shading.');
   photo.lines = found; paintPhoto();
   return MSG.rowsOf(MSG.sketch(found).p);

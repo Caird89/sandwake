@@ -410,8 +410,10 @@ export const MSG = (() => {
   const ringed = on => { rings = on; };
   // Outwards the ball ends at the rim, out of the picture, so that is the way wherever it costs nothing. Near the edge
   // the last rings can bury a line: then it goes inwards and the ball stays in the middle. Both are tried in sand to tell.
-  const sketch = lines => {
+  // `tone`, if given, says how dark each place is, 0 to 1: the rings are drawn together into deep lines there.
+  const sketch = (lines, tone = null) => {
     const items = walks(lines);
+    if (tone) return { ...rakeOut(items, 0, tone), size: 1 };
     if (!rings) return rake({ items, lift: null, size: 1 });
     const inn = rakeRound(items), out = rakeOut(items);
     return { ...(buried(items, out.p) <= buried(items, inn.p) + .015 ? out : inn), size: 1 };
@@ -456,7 +458,7 @@ export const MSG = (() => {
   // The same from the middle outwards, so the ball ends at the rim and not in the picture. A part is drawn once the
   // rake is well past it, from its farthest point.
   // A small loop, such as an o, is begun as high up as it can be: a mark low on one made it a p in real sand.
-  function rakeOut(items, high = 0) {
+  function rakeOut(items, high = 0, tone = null) {
     const rows = [[0, 1], [0, 0]], pitch = wider ? .035 : .021;
     const todo = items.map(w => {
       let k = 0, f = -1; w.forEach((z, i) => { const g = Math.hypot(...z); if (g > f + 1e-6) { f = g; k = i; } });
@@ -464,12 +466,17 @@ export const MSG = (() => {
       if (high && loop && Math.max(...xs) - Math.min(...xs) < .5) w.forEach((z, i) => { if (Math.hypot(...z) > f - high && z[1] > w[k][1] + 1e-6) k = i; });
       return { w: [...w.slice(k), ...w.slice(0, k + 1)], f: Math.min(f + UNDER, .985), a: Math.atan2(w[k][1], w[k][0]) };
     });
-    let a = Math.PI / 2, f = 0;
-    const at = b => [f * Math.cos(b), f * Math.sin(b)];
+    let a = Math.PI / 2, f = 0, round = 0;
+    const bunch = wider ? 3 : 4, at = b => {
+      let r = f;
+      // Every so many turns close up on one track where it is dark, and the lines between stand out.
+      if (tone && f < .97) r = Math.min(.97, Math.max(0, f + ((bunch - 1) / 2 - Math.floor(round / TAU) % bunch) * pitch * tone(f * Math.cos(b), f * Math.sin(b))));
+      return [r * Math.cos(b), r * Math.sin(b)];
+    };
     while (f < 1) {
       const step = Math.min(.25, .0145 / Math.max(f, .03));
       for (const h of todo.filter(h => h.f <= f && ((h.a - a) % TAU + TAU) % TAU <= step)) { todo.splice(todo.indexOf(h), 1); rows.push(at(h.a), ...h.w, at(h.a)); }
-      a += step; f = Math.min(1, f + pitch * step / TAU); rows.push(at(a));
+      a += step; round += step; f = Math.min(1, f + pitch * step / TAU); rows.push(at(a));
     }
     for (let i = 1; i <= 200; i++) { const b = a + TAU * i / 200; for (const h of todo.filter(h => ((h.a - b) % TAU + TAU) % TAU <= TAU / 200)) { todo.splice(todo.indexOf(h), 1); rows.push(at(h.a), ...h.w, at(h.a)); } rows.push(at(b)); }
     for (let i = 1; i <= 200; i++) { const b = a + TAU * i / 200; rows.push(at(b)); }

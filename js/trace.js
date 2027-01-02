@@ -249,8 +249,9 @@ export function filling(list, low = -1) {
 }
 
 // `look`: auto, middle or edge. `detail` 0 to 1: how small a part may be and still be kept.
-export function trace(picture, { look = 'auto', detail = .5, swap = false } = {}, whole = false) {
-  const ink = inkOf(picture, swap), { W, H } = ink, both = halves(ink) || underName(ink), out = [], dabs = []; let left = 0, noName = false;
+// `still`: the picture lies over the table as it is, so nothing is moved or made larger.
+export function trace(picture, { look = 'auto', detail = .5, swap = false, still = false } = {}, whole = false) {
+  const ink = inkOf(picture, swap), { W, H } = ink, both = still ? null : halves(ink) || underName(ink), out = [], dabs = []; let left = 0, noName = false;
   const specks = m => parts({ ink: m, W, H }).filter(c => c.length > 24);
   const dots = (l, flip) => [l.flat().filter((_, i) => i % 9 === 0).map(i => [i % W, (i / W | 0) * flip])];
   const jobs = [];
@@ -286,7 +287,7 @@ export function trace(picture, { look = 'auto', detail = .5, swap = false } = {}
   if (!jobs[0][0].length) throw new Error('I could not find a shape in that picture. One on a plain background works best.');
   const first = [], tight = new Set();                // the lines of an emblem: small ones only where there is room
   for (const [turn, [groups, set]] of jobs.entries()) {
-  const spot = l => set || place(dots(l, 1), { r: .84, low: -1 });
+  const spot = l => still ? { k: 2 / (W - 8), map: ([x, y]) => [(x - W / 2) * 2 / (W - 8), (H / 2 - y) * 2 / (W - 8)] } : set || place(dots(l, 1), { r: .84, low: -1 });
   const across = c => { let a = 1e9, b = 1e9, e = 0, f = 0; for (const i of c) { const x = i % W, y = i / W | 0; a = Math.min(a, x); e = Math.max(e, x); b = Math.min(b, y); f = Math.max(f, y); } return Math.hypot(e - a, f - b); };
   const small = .22 - .16 * detail;
   // What is too small goes first, so that the rest can fill the table.

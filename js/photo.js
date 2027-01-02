@@ -2,7 +2,7 @@
 // wide, so shading is lost in sand: what survives is where light turns to dark, drawn as a person would.
 // The method is the coherent line drawing of Kang, Lee and Chui: a difference of Gaussians across each
 // edge, added up along it, so that broken edges run together and grain falls away.
-import { thin, follow, soft, smooth, simpler } from './trace.js';
+import { thin, follow, soft, smooth, simpler, trace } from './trace.js';
 const N = 320, C = N / 2, dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
 const long = p => p.reduce((s, q, i) => i ? s + dist(q, p[i - 1]) : 0, 0);
 
@@ -99,6 +99,34 @@ export function photoLines(picture, { detail = .5, zoom = 1, at = [0, 0] } = {})
     done(); for (const r of kept.slice(fresh)) spots.push(...r);
   }
   return kept;
+}
+
+// A photo as a stencil: thin dark parts become lines, wide ones an outline filled with deep rings. For a dark shape
+// on a light ground, or the other way about. Gives the lines, and how dark each place is for `MSG.sketch`.
+export function photoShapes(picture, { detail = .5, zoom = 1, at = [0, 0] } = {}) {
+  const c = document.createElement('canvas'); c.width = c.height = N;
+  const g = c.getContext('2d', { willReadFrequently: true }), k = N / Math.min(picture.width, picture.height) * zoom, w = picture.width * k, h = picture.height * k;
+  g.fillStyle = '#fff'; g.fillRect(0, 0, N, N); g.imageSmoothingQuality = 'high'; g.drawImage(picture, C - w / 2 - at[0] * C, C - h / 2 + at[1] * C, w, h);
+  const px = g.getImageData(0, 0, N, N).data, v = new Float32Array(N * N); for (let i = 0; i < v.length; i++) v[i] = Math.cbrt((.299 * px[i * 4] + .587 * px[i * 4 + 1] + .114 * px[i * 4 + 2]) / 255);
+  // Against what lies round it, so that one side in shadow does not go all dark. Then the cut that parts the two best.
+  const wide = blurred(v, 34), d = blurred(v, 3).map((x, i) => x - .6 * wide[i]), inn = i => Math.hypot(i % N - C, (i / N | 0) - C) < .93 * C;
+  let lo = 9, hi = -9; for (let i = 0; i < d.length; i++) if (inn(i)) { lo = Math.min(lo, d[i]); hi = Math.max(hi, d[i]); }
+  if (hi - lo < .02) return { lines: [], dark: () => 0 };
+  const hist = new Float64Array(256); for (let i = 0; i < d.length; i++) if (inn(i)) hist[(d[i] - lo) / (hi - lo) * 255 | 0]++;
+  let all = 0, sum = 0; hist.forEach((n, q) => { all += n; sum += n * q; });
+  let a = 0, s = 0, best = 0, cut = 127; for (let q = 0; q < 255; q++) { a += hist[q]; s += hist[q] * q; if (!a || a === all) continue; const z = a * (all - a) * (s / a - (sum - s) / (all - a)) ** 2; if (z > best) { best = z; cut = q; } }
+  cut = Math.max(8, Math.min(247, cut + (detail - .5) * 60));
+  const m = new Uint8Array(N * N); let n = 0; for (let i = 0; i < m.length; i++) if (inn(i) && (d[i] - lo) / (hi - lo) * 255 < cut) { m[i] = 1; n++; }
+  if (n > all / 2) for (let i = 0; i < m.length; i++) if (inn(i)) m[i] = 1 - m[i];                // a light shape on a dark ground
+  // Wide enough to hold rings: what is left after wearing it down by half a groove's reach and growing it again.
+  const reach = .075 * C, far = q => { const o = new Float32Array(N * N), D = Math.SQRT2; for (let i = 0; i < o.length; i++) o[i] = q[i] ? 1e6 : 0;
+    for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) { const i = y * N + x; o[i] = Math.min(o[i], o[i - 1] + 1, o[i - N] + 1, o[i - N - 1] + D, o[i - N + 1] + D); }
+    for (let y = N - 2; y > 0; y--) for (let x = N - 2; x > 0; x--) { const i = y * N + x; o[i] = Math.min(o[i], o[i + 1] + 1, o[i + N] + 1, o[i + N + 1] + D, o[i + N - 1] + D); } return o; };
+  const core = far(m), back = far(core.map(q => q > reach ? 0 : 1)), soft = blurred(Float32Array.from(m, (q, i) => q && back[i] <= reach + 1.5 ? 1 : 0), 2);
+  const im = g.createImageData(N, N); for (let i = 0; i < m.length; i++) { im.data[i * 4] = im.data[i * 4 + 1] = im.data[i * 4 + 2] = m[i] ? 0 : 255; im.data[i * 4 + 3] = 255; } g.putImageData(im, 0, 0);
+  let lines = []; try { lines = trace(c, { detail: .9, still: true }).lines; } catch { /* nothing there is large enough */ }
+  const near = q => Math.max(0, Math.min(N - 1, Math.round(q)));
+  return { lines: lines.map(l => l.filter(z => Math.hypot(...z) < .9)).filter(l => long(l) > .04), dark: (x, y) => soft[near((1 - y) * C) * N + near((x + 1) * C)] };
 }
 
 // A photo of the sand with each place shown against what lies around it, so that every groove stands out
