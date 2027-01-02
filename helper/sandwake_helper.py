@@ -50,7 +50,7 @@ class Table:
         mine, near, maybe = last_table(), {}, []
 
         def wanted(device, adv):
-            name = adv.local_name or device.name or ""
+            name = (adv.local_name or device.name or "").strip()      # the real one ends in a line break
             offers = [u[4:8] if u.endswith("-0000-1000-8000-00805f9b34fb") else u[:8] for u in adv.service_uuids or []]
             near[device.address] = [name or near.get(device.address, [""])[0], offers, adv.rssi]
             if any(u in HOMES for u in offers) and device.address not in [d.address for d in maybe]:
@@ -73,7 +73,7 @@ class Table:
             NOTES.write_text(json.dumps({"address": device.address, "name": device.name}))
         except OSError:
             pass
-        return device.name or "your table"
+        return (device.name or "").strip() or "your table"
 
     async def listen(self):
         await self.client.start_notify(self.ears, lambda _, data: self.heard(bytes(data)))

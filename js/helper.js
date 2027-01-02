@@ -26,7 +26,7 @@ export function viaHelper(take) {
       ws.onmessage = e => {
         if (typeof e.data !== 'string') { ears.oncharacteristicvaluechanged?.({ target: { value: new DataView(e.data) } }); return; }
         const m = JSON.parse(e.data);
-        if (m.t === 'up') { clearTimeout(late); gadget.name = m.name; mouth.properties = { write: m.talk.includes('write'), writeWithoutResponse: m.talk.includes('write-without-response') }; up = gatt.connected = true; yes(gatt); }
+        if (m.t === 'up') { clearTimeout(late); gadget.name = m.name.trim(); mouth.properties = { write: m.talk.includes('write'), writeWithoutResponse: m.talk.includes('write-without-response') }; up = gatt.connected = true; yes(gatt); }
         else if (m.t === 'no') { clearTimeout(late); no(new Error(m.why)); }
         else if (m.t === 'ok') turns.shift()?.yes();
         else if (m.t === 'bad') turns.shift()?.no(new DOMException(m.why, 'NetworkError'));
