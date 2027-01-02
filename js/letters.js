@@ -497,7 +497,9 @@ export const MSG = (() => {
         a = a === null ? q[0] : Math.min(a, q[0]); b = b === null ? q[0] : Math.max(b, q[0]);
         if (a <= x + .01 && b >= x - .01) { l = Math.min(l, a); r = Math.max(r, b); }
       }
-      return { w, x, y, feet: [[l - .03, x - .04], [x + .04, r + .03]].filter(f => f[1] - f[0] > .06) };
+      // Which row comes by here: on raised ground it is one from lower down.
+      let v = y; if (lift) for (let i = 0; i < 16; i++) v = .3 * v + .7 * (y - lift(x, v));
+      return { w, x, y: v, feet: [[l - .03, x - .04], [x + .04, r + .03]].filter(f => f[1] - f[0] > .06) };
     });
     const bend = (u, v) => {
       let y = v;
