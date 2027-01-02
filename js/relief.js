@@ -72,5 +72,5 @@ export function badge(lines) {
   const plate = s => [(w * s + .13) * 1.09, (h * s + .13) * 1.09], out = ([a, b]) => { let m = 0; for (let t = 0; t < TAU / 4; t += .05) { const x = Math.cos(t), y = Math.sin(t), q = (x ** 3 + y ** 3) ** (1 / 3); m = Math.max(m, Math.hypot(a * x / q, b * y / q + HIGH / 2)); } return m; };
   let s = 1.25; while (s > .3 && out(plate(s)) > .93) s -= .01;
   const [a, b] = plate(s), low = -HIGH / 2, edge = Math.min(a, b);
-  return { lines: lines.map(l => l.map(([x, y]) => [(x - c[0]) * s, (y - c[1]) * s + low + .085])), lift: (x, y) => { const e = (Math.abs(x / a) ** 3 + Math.abs((y - low) / b) ** 3) ** (1 / 3), q = 1 - Math.min(1, Math.max(0, (1 - e) * edge / .10)); return HIGH * Math.sqrt(1 - q * q); } };
+  return { s, lines: lines.map(l => l.map(([x, y]) => [(x - c[0]) * s, (y - c[1]) * s + low + .085])), lift: (x, y) => { const e = (Math.abs(x / a) ** 3 + Math.abs((y - low) / b) ** 3) ** (1 / 3), q = 1 - Math.min(1, Math.max(0, (1 - e) * edge / .10)); return HIGH * Math.sqrt(1 - q * q); } };
 }

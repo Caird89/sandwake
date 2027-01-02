@@ -17,6 +17,8 @@ export function effort(p) {
   for (let i = 1; i < p.length; i++) sum += .9155 * Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]) + .352 * Math.abs(Math.hypot(...p[i]) - Math.hypot(...p[i - 1]));
   return sum;
 }
+import { badge } from './relief.js';
+
 export const MSG = (() => {
   const G = 600, TAU = Math.PI * 2;
   let font = null;
@@ -385,9 +387,12 @@ export const MSG = (() => {
     }
     return { items, lift, size: fine ? f.size : f.seems };
   }
+  const onBadge = o => o.border === 'badge' && !o.fine;
   function path(text, o) {
-    fine = o.fine; look = o.look; edge = o.border === 'none' ? 0 : .16;
-    return rakeAll(compose(text, o));
+    fine = o.fine; look = o.look; const up = onBadge(o); edge = up ? .2 : o.border === 'none' || o.border === 'badge' ? 0 : .16;
+    if (!up) return rakeAll(compose(text, o.border === 'badge' ? { ...o, border: 'none' } : o));
+    const made = compose(text, { ...o, border: 'none', shapeStyle: 'bold' }), b = badge(made.items);       // cut into a raised plate
+    return rake({ items: b.lines, lift: b.lift, size: made.size * b.s, s: b.s });
   }
   // One row of plain capitals as loose lines, to go under a logo. Null when it would be too small to read.
   function row(text, y, h) {
@@ -488,7 +493,7 @@ export const MSG = (() => {
     p = dens(p, Math.max(.0145, T / 23350)).p;
     return { p, T: effort(p) };
   }
-  function rake({ items, lift, size }) {
+  function rake({ items, lift, size, s }) {
     // A flat foot: the rows just under it bend down and pass at FLAT, or their sand buries it (seen on a real 2).
     // They stay straight where the ball goes in, so it still comes from close by and leaves no mark.
     // Which row comes by a place: on raised ground it is one from lower down.
@@ -545,7 +550,7 @@ export const MSG = (() => {
     p = lead(dens(p, .006).p, TRAIL);
     const T = dens(p, .1).T;
     p = dens(p, Math.max(.0145, T / 23350)).p;
-    return { p, T: effort(p), size };
+    return { p, T: effort(p), size, s };
   }
 
   // What the ball leaves behind: it trails the magnet, ploughs a wide groove
@@ -638,5 +643,5 @@ export const MSG = (() => {
   }
   const rowsOf = p => p.map(([x, y]) => [(Math.atan2(y, x) + TAU) % TAU, Math.min(1, Math.hypot(x, y))]);
   const ahead = rows => rowsOf(lead(dens(rows.map(([a, r]) => [Math.cos(a) * r, Math.sin(a) * r]), .006).p, TRAIL));
-  return { quick, ringed, relief, row, ahead, loadFont, clean, path, sketch, sandPicture, liveSand, rowsOf, widestGap, sandCode: () => `const TRAIL=${TRAIL},BANK=${BANK},document={createElement:()=>new OffscreenCanvas(1,1)};${blur}\n${liveSand}` };
+  return { quick, ringed, onBadge, relief, row, ahead, loadFont, clean, path, sketch, sandPicture, liveSand, rowsOf, widestGap, sandCode: () => `const TRAIL=${TRAIL},BANK=${BANK},document={createElement:()=>new OffscreenCanvas(1,1)};${blur}\n${liveSand}` };
 })();

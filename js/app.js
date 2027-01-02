@@ -18,7 +18,7 @@ import { trace, filling } from './trace.js';
 import { helper } from './helper.js';
 
 const MIN_PER = .142;                       // see drawMins
-const BUILD = '20270102-g1';
+const BUILD = '20270102-h1';
 const $ = q => document.querySelector(q), $$ = q => [...document.querySelectorAll(q)];
 const sleep = ms => new Promise(ok => setTimeout(ok, ms));
 const count = n => n.toLocaleString();
@@ -2926,7 +2926,7 @@ async function makeMessage() {
     work.rows = rows; work.sniff = null; work.sourceName = name; work.img = msgItem.img; work.design = `m:${msgItem.id}`;
     $('#workName').value = name;
     nextSpot();
-    $('#msgNote').textContent = `About ${minutes} minutes.` + (size < (fine ? .20 : o.look === 'small' ? .13 : .115) ? ' This will not be readable in sand. Use shorter words, or fewer of them.'
+    $('#msgNote').textContent = `About ${minutes} minutes.` + (MSG.onBadge(o) && size < .24 ? ' These letters are crowded on a badge. Five or fewer to a line come out clearest.' : size < (fine ? .20 : o.look === 'small' ? .13 : .115) ? ' This will not be readable in sand. Use shorter words, or fewer of them.'
       : size < (fine ? .30 : o.look === 'small' ? .18 : .165) ? ' These letters are small and may be hard to read in sand. Fewer or shorter words come out clearer.' : '')
       + (missing.length ? ` Left out: ${missing.join(' ')}` : '');
     $('#btnMsgSave').disabled = false;
@@ -2944,7 +2944,7 @@ for (const [id, key, first] of [['#msgStyle', 'msgStyle', 'bold'], ['#msgFont', 
     const want = settings[key] || first, all = $$(`${id} button`), on = all.find(b => b.dataset.style === want) || all[0];
     all.forEach(b => b.classList.toggle('on', b === on));
     // Hide choices that would do nothing. Only hearts survive being drawn in fine lines.
-    $('#msgFontRow').classList.toggle('hidden', settings.msgStyle === 'fine');
+    $('#msgFontRow').classList.toggle('hidden', settings.msgStyle === 'fine'); $('#msgBadge').classList.toggle('hidden', settings.msgStyle === 'fine');
     $('#msgHeartsRow').classList.toggle('hidden', $('#msgShape .on')?.dataset.style !== 'heart');
   };
   $$(`${id} button`).forEach(b => b.addEventListener('click', () => { keep({ [key]: b.dataset.style }); show(); queueMessage(); }));
@@ -3518,7 +3518,7 @@ function sandOf(points, settings, size = 420) {
   return sand.render();
 }
 
-function raked() { return ['message', 'draw'].includes(work.source) || work.source === 'logo' && !badged() || work.source === 'image' && !shaded() && !(bust() && ['portrait', 'subject'].includes(photoStyle())); }
+function raked() { return work.source === 'draw' || work.source === 'message' && !MSG.onBadge(msgLook()) || work.source === 'logo' && !badged() || work.source === 'image' && !shaded() && !(bust() && ['portrait', 'subject'].includes(photoStyle())); }
 function freeButtons() { showPulse(); $('#quickRow').classList.toggle('hidden', !raked()); for (const id of ['#btnUpload', '#btnUploadStart']) $(id).disabled = !deck.online || work.busy || !work.points?.length; for (const id of ['#sendCard', '#sendTurn']) $(id).classList.toggle('hidden', !work.points?.length && !work.busy); }
 // A free number, worked out again when the table tells what it holds, unless one was chosen by hand.
 let ownSpot = false;
