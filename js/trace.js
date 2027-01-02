@@ -269,16 +269,16 @@ export function trace(picture, { look = 'auto', detail = .5, swap = false, still
       for (const tall of [1, 1.2, 1.4]) { const L = dots(low, -tall);
       for (let y = -.5; y <= .3; y += .05) { const t = place(T, { r: .86, low: y + .075 }), l = place(L, { r: .9, low: -y + .075 }); if (!(t.k > 0 && l.k > 0)) continue; const v = Math.log(t.k) + (low.length < 6 ? .7 : 1.2) * Math.log(l.k) + .8 * Math.log(tall); if (v > best) { best = v; pick = [t, { k: l.k, map: ([x, y]) => { const [a, b] = l.map([x, -y * tall]); return [a, -b]; } }]; } } }
       if (pick) jobs.push([top, pick[0]], [low, pick[1]]);
-      // Letters need to be about .2 across to be read in sand. In two rows they can be larger; if that is still too
+      // Letters need to be .225 from corner to corner to be read: nine of them at .21 ran together in real sand. In two rows they can be larger; if that is still too
       // small they are left out altogether, for a few stray pieces say less than none.
       const size = (l, k) => { const v = l.map(c => { let a = 1e9, e = 0, b = 1e9, f = 0; for (const i of c) { const x = i % W, y = i / W | 0; a = Math.min(a, x); e = Math.max(e, x); b = Math.min(b, y); f = Math.max(f, y); } return Math.hypot(e - a, f - b) * k; }).sort((a, b) => a - b); return v[v.length >> 1]; };
       const letters = low.length > 2 && Math.max(...low.map(c => c.length)) < .6 * low.reduce((t, c) => t + c.length, 0);
-      if (pick && letters && size(low, pick[1].k) < .2) {
+      if (pick && letters && size(low, pick[1].k) < .225) {
         const w = words(low, W), n = w.map(l => l.length), all = low.length; let cut = 0, best = 1e9, got = 0;
         for (let k = 1; k < w.length; k++) { got += n[k - 1]; if (Math.abs(2 * got - all) < best) { best = Math.abs(2 * got - all); cut = k; } }
         const rows = cut ? [w.slice(0, cut).flat(), w.slice(cut).flat()] : null, set = rows && [band(rows[0], W, -.42, -.17, 1.5), band(rows[1], W, -.78, -.53, 1.5)];
         jobs.length = 0;
-        if (set && rows.every((r, i) => size(r, set[i].k) >= .19)) jobs.push([top, place(T, { r: .86, low: -.05 })], [rows[0], set[0]], [rows[1], set[1]]);
+        if (set && rows.every((r, i) => size(r, set[i].k) >= .225)) jobs.push([top, place(T, { r: .86, low: -.05 })], [rows[0], set[0]], [rows[1], set[1]]);
         else { jobs.push([top, null]); noName = true; }
       }
     }
