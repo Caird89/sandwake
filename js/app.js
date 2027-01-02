@@ -2459,12 +2459,12 @@ let galItems = null;
 let galLoading = null;
 // Where each design belongs, and which ones are two versions of the same thing.
 const GROUPS = [
-  ['Animals', 'temple-elephant ram mountain-ram wild-horse fox lion tiger great-owl night-owl eagle peacock hummingbird howling-wolf bear sleeping-fox rubber-duck frog elephant-and-balloon cat-and-moon night-cat two-swans penguin dinosaur butterfly dragonfly bumblebee coiled-snake'],
-  ['Sea', 'spiral-shell octopus seahorse sea-turtle little-turtle two-koi whale-tail dolphin crab jellyfish nautilus great-wave surf beach-sunset tall-ship sailboat lighthouse anchor kraken'],
+  ['Animals', 'temple-elephant ram mountain-ram wild-horse fox lion tiger great-owl night-owl eagle peacock hummingbird howling-wolf bear sleeping-fox rubber-duck frog elephant-and-balloon cat-and-moon night-cat two-swans penguin dinosaur butterfly dragonfly bumblebee coiled-snake hare stag moose snail swallow'],
+  ['Sea', 'spiral-shell octopus seahorse sea-turtle little-turtle two-koi whale-tail dolphin crab jellyfish nautilus great-wave surf beach-sunset tall-ship sailboat lighthouse anchor kraken loon turtle-from-above tide'],
   ['Flowers', 'rose blossom lotus-wheel golden-bloom sunflower tree-of-life bonsai'],
   ['Love', 'love-tree two-birds linked-hearts forever heart-mandala echo-of-a-heart heartbeat'],
-  ['Patterns', 'mandala lotus-mandala sun-mandala eight-point-star rose-window dahlia kaleidoscope celtic-wreath labyrinth vortex pinwheel whirling-square whirling-triangle two-stones hill-map silk woven-petals triangles-in-triangles flowsnake trefoil-knot yin-yang'],
-  ['Places', 'skyline castle volcano mountain-lake palm-island campsite desert-cactus moonlit-dunes balanced-stones mushroom-house'],
+  ['Patterns', 'mandala lotus-mandala sun-mandala eight-point-star rose-window dahlia kaleidoscope celtic-wreath labyrinth vortex pinwheel whirling-square whirling-triangle two-stones hill-map silk woven-petals triangles-in-triangles flowsnake trefoil-knot yin-yang honeycomb'],
+  ['Places', 'skyline castle volcano mountain-lake palm-island campsite desert-cactus moonlit-dunes balanced-stones mushroom-house canoe pines'],
   ['Sky', 'sun-and-moon rocket astronaut ringed-planet crescent-moon hot-air-balloon paper-plane good-morning-sun'],
   ['Seasons', 'maple-leaf snow-crystal snowman christmas-tree pumpkin'],
   ['Things', 'guitar music steam-train old-car bicycle hourglass hockey pineapple chess-king chess-queen chess-knight coffee-cup compass-rose giant-eye feather'],
@@ -2485,7 +2485,7 @@ function renderNew() {
     for (const it of list) {
       const t = galTile(it, viewDesign), b = boldOf(it);
       t.dataset.group = name;
-      if (it.group === '2027') { t.dataset.fresh = ''; t.querySelector('.id').textContent = `New, ${minsOf(it)} min`; }
+      if (it.group === 'Jan 2') { t.dataset.fresh = ''; t.querySelector('.id').textContent = `New, ${minsOf(it)} min`; }
       if (b) { t.dataset.also = `${b.name}|g:${b.id}`; t.querySelector('.id').textContent = `${it.minutes} min, 2 versions`; }
       kids.push(t);
     }
@@ -3025,7 +3025,7 @@ async function leftToSend() {
   if (!await loadGallery()) return null;
   // With a group chosen, only that group goes.
   const some = newGroup !== 'All' && patTab === 'new', ids = GROUPS.find(g => g[0] === newGroup)?.[1];
-  const inGroup = it => newGroup === 'Just added' ? it.group === '2027' : ids ? ids.includes(it.id) : !GROUPS.some(g => g[1].includes(it.id)) && !/-bold$/.test(it.id);
+  const inGroup = it => newGroup === 'Just added' ? it.group === 'Jan 2' : ids ? ids.includes(it.id) : !GROUPS.some(g => g[1].includes(it.id)) && !/-bold$/.test(it.id);
   return [...galItems.filter(it => !some || inGroup(it)).map(it => ['g:' + it.id, it]), ...(some ? [] : mine).map(it => ['m:' + it.id, it])].filter(([key, it]) => !slotFor(key, it.name));
 }
 async function showAll() {

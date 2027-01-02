@@ -12,7 +12,7 @@ An app for HoMedics Drift sand tables, over Bluetooth. There is no account and n
 
 <p align="center"><img src="art/photo.jpg" width="300" alt="A photo of a cat on one side, and the same cat as lines in sand on the other"></p>
 
-- **136 designs** made for this table, and it plays the ones that came with it
+- **149 designs** made for this table, and it plays the ones that came with it
 - **Write a message in the sand**. Each letter gets the room it needs, in capitals, small letters or Cyrillic
 - **Photos:** a photo becomes the few bold lines that make it recognisable. Zoom in, move it, then touch it up by hand
 - **Draw** with your finger, rub lines out, and open your drawings and messages again to change them. Or make shapes from spirals, petals and curves
