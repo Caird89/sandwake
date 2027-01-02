@@ -114,7 +114,7 @@ export function edgeOf(f, M = 190, R = 1.02) {
 // The portrait itself. `zoom` and `at` say which part of the photo fills the table.
 export function portraitLines({ faces, hats = [], shades = [], hair, body, width, height, cut }, { zoom = 1, at = [0, 0], low = -1, inner = false } = {}) {          // `inner`: only what is on the face, for cutting into a relief
   const k = 2 / Math.min(width, height) * zoom, to = q => [(q[0] - width / 2) * k - at[0], -(q[1] - height / 2) * k - at[1]], back = (x, y) => [(x + at[0]) / k + width / 2, -(y + at[1]) / k + height / 2];
-  const RIM = .9, lines = [], spots = [], rim = [];        // `rim`: jaws and the outside of hair
+  const RIM = .9, lines = [], spots = [], rim = [];        // `rim`: what goes round a head, cheeks included
   const near = q => { let d = 9; for (const s of spots) { const e = Math.abs(s[0] - q[0]); if (e < .2) d = Math.min(d, dist(s, q)); } return d; };
   // Drawn only where there is room beside what is drawn already. `touch`: how near it may come at its ends.
   const add = (p, { room = .092, touch = .05, least = .1, whole = false } = {}) => {
@@ -172,13 +172,13 @@ export function portraitLines({ faces, hats = [], shades = [], hair, body, width
   }
   // ---- neck, shoulders, ears: the edge of the person, below and beside the face
   for (const { p, closed } of edgeOf((x, y) => Math.max(0, B(x, y), H(x, y)))) { if (!p.some(q => reach(q, 1.6))) continue; if (closed && long(p) < 1) continue; let run = [];
-    for (const z of closed ? [...p, p[0], null] : [...p, null]) { const e = z && back(...z); if (e && !cut?.(...e) && Math.min(e[0], e[1], width - e[0], height - e[1]) * k > .05) run.push(z); else { if (run.length > 2 && !(long(run) < 1.3 && long(run) > 1.9 * dist(run[0], run.at(-1)))) add(run, { room: .09, touch: .05, least: .22 }); run = []; } } }
+    for (const z of closed ? [...p, p[0], null] : [...p, null]) { const e = z && back(...z); if (e && !cut?.(...e) && Math.min(e[0], e[1], width - e[0], height - e[1]) * k > .05) run.push(z); else { if (run.length > 2 && !(long(run) < 1.3 && long(run) > 1.9 * dist(run[0], run.at(-1)))) rim.push(...add(run, { room: .09, touch: .05, least: .22 }).filter(l => l.every(q => reach(q, .72)))); run = []; } } }
   // A head is one line all round: where jaw and hair end close together and lead into each other, they are joined.
   for (let again = true; again;) {
     again = false; let best = .17, pick = null; const lead = (l, e) => { const a = e ? l.at(-1) : l[0], b = e ? l[Math.max(0, l.length - 6)] : l[Math.min(l.length - 1, 5)], d = dist(a, b) || 1; return [(a[0] - b[0]) / d, (a[1] - b[1]) / d]; };
     for (let i = 0; i < rim.length; i++) for (let j = i; j < rim.length; j++) for (const e of [0, 1]) for (const g of [0, 1]) {
       if (i === j && (e >= g || long(rim[i]) < 1)) continue; const a = e ? rim[i].at(-1) : rim[i][0], b = g ? rim[j].at(-1) : rim[j][0], d = dist(a, b), u = lead(rim[i], e), v = lead(rim[j], g); if (d < 1e-6 || d > best || u[0] * v[0] + u[1] * v[1] > .2) continue;
-      const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; if (lines.some(l => l !== rim[i] && l !== rim[j] && l.some(z => dist(z, mid) < .07))) continue; best = d; pick = [i, j, e, g];
+      const mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2]; if (lines.some(l => l !== rim[i] && l !== rim[j] && l.some(z => dist(z, mid) < .045))) continue; best = d; pick = [i, j, e, g];
     }
     if (!pick) break; again = true; const [i, j, e, g] = pick, a = rim[i], b = rim[j];
     if (i === j) { a.push([...a[0]]); rim.splice(i, 1); continue; }
