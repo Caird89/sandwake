@@ -334,8 +334,12 @@ export function trace(picture, { look = 'auto', detail = .5, swap = false, still
     }
     // Hairs that thinning leaves at corners go: a branch shorter than the stroke is thick there.
     const ends = new Map(); for (const b of bones) for (const e of [b.a, b.b]) ends.set(e, (ends.get(e) || 0) + 1);
-    let keep = bones.filter(b => { const free = [b.a, b.b].filter(e => ends.get(e) === 1).length; if (free !== 1 || b.a === b.b) return true;
-      const hub = ends.get(b.a) === 1 ? b.p.at(-1) : b.p[0]; return b.p.length > Math.max(5, 1.35 * d[hub[1] * W + hub[0]]); });
+    const freeOf = b => b.a !== b.b && [b.a, b.b].filter(e => ends.get(e) === 1).length === 1, out1 = b => ends.get(b.a) === 1 ? [...b.p].reverse() : b.p;      // from its joint to its loose end
+    // A branch that narrows slowly is the point of a corner; a stroke closes at its very end. Only where every loose
+    // end is one, as in a triangle: a letter A has legs.
+    const point = b => { const q = out1(b), w = t => { const z = q[Math.round(t * (q.length - 1))]; return d[z[1] * W + z[0]]; }; return w(0) * u > .05 && q.length < 4.5 * w(0) && w(.66) < .7 * w(.33) && w(.33) - w(.66) < .24 * dist(q[0], q.at(-1)); };
+    const loose = bones.filter(b => freeOf(b) && b.p.length > Math.max(5, 1.35 * d[out1(b)[0][1] * W + out1(b)[0][0]])), corners = loose.length > 0 && loose.every(point);
+    let keep = bones.filter(b => !freeOf(b) || !corners && loose.includes(b));
     if (!keep.length) keep = bones;
     // Short and thick, like the lowest bar of a chart: thinning leaves next to nothing of it.
     if (keep.reduce((t, b) => t + long(b.p), 0) * u < .1 && across(cells) * u > .15) {
