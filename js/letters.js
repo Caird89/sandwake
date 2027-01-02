@@ -491,15 +491,18 @@ export const MSG = (() => {
   function rake({ items, lift, size }) {
     // A flat foot: the rows just under it bend down and pass at FLAT, or their sand buries it (seen on a real 2).
     // They stay straight where the ball goes in, so it still comes from close by and leaves no mark.
-    const bends = [], rows = [], todo = items.map(w => {
-      const [x, y] = w[0]; let l = x, r = x, a = null, b = null;
+    // Which row comes by a place: on raised ground it is one from lower down.
+    const row = ([x, y]) => { let v = y; for (let i = 0; i < 16; i++) v = .3 * v + .7 * (y - lift(x, v)); return v; };
+    // A shape is begun where the last row comes by, and not before then, or its far end is raked over.
+    const last = w => { let k = 0, low = 9; w.forEach((z, i) => { const v = row(z); if (v < low - 1e-4) { low = v; k = i; } }); const shut = Math.hypot(w[0][0] - w.at(-1)[0], w[0][1] - w.at(-1)[1]) < 1e-6; return shut ? Object.assign([...w.slice(k), ...w.slice(1, k + 1)], { soft: w.soft }) : w; };
+    const bends = [], rows = [], todo = items.map(w0 => {
+      const w = lift ? last(w0) : w0, [x, y] = w[0]; let l = x, r = x, a = null, b = null;
       for (const q of w) {
         if (q[1] > y + .012) { a = b = null; continue; }
         a = a === null ? q[0] : Math.min(a, q[0]); b = b === null ? q[0] : Math.max(b, q[0]);
         if (a <= x + .01 && b >= x - .01) { l = Math.min(l, a); r = Math.max(r, b); }
       }
-      // Which row comes by here: on raised ground it is one from lower down.
-      let v = y; if (lift) for (let i = 0; i < 16; i++) v = .3 * v + .7 * (y - lift(x, v));
+      const v = lift ? row(w[0]) : y;
       return { w, x, y: v, feet: w.soft ? [] : [[l - .03, x - .04], [x + .04, r + .03]].filter(f => f[1] - f[0] > .06) };
     });
     const bend = (u, v) => {

@@ -42,8 +42,9 @@ export function portraitRelief({ faces, hats = [], shades = [], hair, body, widt
   const out = soft(H, 1);
   return (x, y) => { const u = (x + R) / px, v = (R - y) / px; if (u < 0 || v < 0 || u > M - 1 || v > M - 1) return 0; const i = Math.min(M - 2, u | 0), j = Math.min(M - 2, v | 0), a = u - i, b = v - j, q = j * M + i; return .36 * Math.max(0, (out[q] * (1 - a) + out[q + 1] * a) * (1 - b) + (out[q + M] * (1 - a) + out[q + M + 1] * a) * b); };
 }
-// Where lines on the face end up once the rows have been pushed up under them.
-export const raised = (lines, lift) => lines.map(l => l.map(([x, y]) => [x, y + lift(x, y)]));
+// Where lines on the face end up once the rows have been pushed up under them. Each moves as one piece, or it would be
+// pulled out of shape where the head falls away.
+export const raised = (lines, lift) => lines.map(l => { const up = l.map(([x, y]) => lift(x, y)).sort((a, b) => a - b), most = up[Math.floor(up.length * .6)]; return l.map(([x, y]) => [x, y + most]); });
 // Closer than a line portrait: an eye has to be several rows tall.
 export function frameRelief({ faces, width, height, many }, other, words = false) {
   if (many || faces.length > 1) return other; const f = faces[0], h = dist(f[10], f[152]), unit = Math.min(width, height) / 2, k = (words ? .84 : 1.34) / h, c = [0, 1].map(j => f[10][j] * (words ? .39 : .64) + f[152][j] * (words ? .61 : .36));      // low, as the rows push it up

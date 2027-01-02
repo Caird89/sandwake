@@ -150,7 +150,7 @@ export function portraitLines({ faces, hats = [], shades = [], hair, body, width
       if (some) { const b = BROW[e].map(([i, j]) => [(P(i)[0] + P(j)[0]) / 2, (P(i)[1] + P(j)[1]) / 2]), lid = curve(LID[e].map(i => big(P(i)))); let u = 0; while (u < .07 && Math.min(...b.map(q => Math.min(...lid.map(z => dist(z, lift(q, u)))))) < .105) u += .01; const q = curve(b.map(q => lift(q, u))).filter(q => !covered(q)); if (long(q) > .1) add(q, { room: .085, touch: .07 }); }
     }
     // ---- nose: the underside, and where the head is turned the side that shows
-    if (some) { const base = [98, 97, 2, 326, 327].map(P), n = curve([lift(base[0], .035, 0), ...base, lift(base[4], .035, 0)]); add(n, { room: .085, least: .08 }); const turn = (dist(P(1), P(234)) - dist(P(1), P(454))) / dist(P(234), P(454)); if (Math.abs(turn) > .28 && full) add(curve((turn > 0 ? [358, 279, 420, 399] : [129, 49, 198, 174]).map(P)), { room: .07, touch: 0 }); }
+    if (some) { const base = [98, 97, 2, 326, 327].map(P), n = curve([lift(base[0], .035, 0), ...base, lift(base[4], .035, 0)]); add(n, { room: .085, least: .08 }); const turn = (dist(P(1), P(234)) - dist(P(1), P(454))) / dist(P(234), P(454)); if (!inner && Math.abs(turn) > .28 && full) add(curve((turn > 0 ? [358, 279, 420, 399] : [129, 49, 198, 174]).map(P)), { room: .07, touch: 0 }); }
     // ---- jaw, from one ear round the chin to the other, where hair does not hide it
     const ear = OVAL.indexOf(454), jaw = curve(OVAL.slice(ear - 1, OVAL.indexOf(234) + 2).map(P)); let run = []; const runs = [];
     for (const q of jaw) { if (covered(q)) { if (run.length) runs.push(run); run = []; } else run.push(q); } if (run.length) runs.push(run);
