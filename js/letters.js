@@ -387,7 +387,7 @@ export const MSG = (() => {
   }
   function path(text, o) {
     fine = o.fine; look = o.look; edge = o.border === 'none' ? 0 : .16;
-    return rake(compose(text, o));
+    return rakeAll(compose(text, o));
   }
   // One row of plain capitals as loose lines, to go under a logo. Null when it would be too small to read.
   function row(text, y, h) {
@@ -406,7 +406,39 @@ export const MSG = (() => {
   // Loose lines in table units, as drawn. Lines that touch become one part.
   let wider = false;                     // rake lines further apart: a third less time, and the lines show
   const quick = on => { wider = on; };
-  const sketch = lines => rake({ items: walks(lines), lift: null, size: 1 });
+  const sketch = lines => rakeAll({ items: walks(lines), lift: null, size: 1 });
+  let rings = true;                      // false only to compare
+  const ringed = on => { rings = on; };
+  const rakeAll = made => rings && !made.lift ? { ...rakeRound(made.items), size: made.size } : rake(made);
+  // Raked in rings from the rim inwards, always the same way round. Rows go to and fro, and in real sand each then
+  // lands a little to one side of its neighbours, so they bunch in pairs. Rings lie even, leave a clean rim and bring
+  // sand in from the edge. They close in on a line of the drawing, not on open sand, so the end does not show.
+  function rakeRound(items) {
+    let c = [0, 0], best = .36;
+    for (const w of items) for (const z of w) { const d = Math.hypot(...z); if (d < best) { best = d; c = z; } }
+    // Ring f runs from the rim (1) to the point c (0): a circle of radius f whose middle moves over to c.
+    const C = c[0] * c[0] + c[1] * c[1], on = (f, a) => [c[0] * (1 - f) + f * Math.cos(a), c[1] * (1 - f) + f * Math.sin(a)];
+    const ring = ([x, y]) => { const u = x - c[0], v = y - c[1], B = u * c[0] + v * c[1], A = 1 - C; return Math.max(0, (B + Math.sqrt(Math.max(0, B * B + A * (u * u + v * v)))) / A); };
+    // A walk ends where it began, so it can begin anywhere: at the point the rings reach last.
+    const todo = items.map(w => {
+      let k = 0, f = 9; w.forEach((z, i) => { const g = ring(z); if (g < f - 1e-6) { f = g; k = i; } });
+      const at = w[k]; return { w: [...w.slice(k), ...w.slice(0, k + 1)], f, a: Math.atan2(at[1] - c[1] * (1 - f), at[0] - c[0] * (1 - f)) };
+    });
+    const rows = [], pitch = wider ? .035 : .021;
+    for (let i = 0; i < 200; i++) { const a = Math.PI / 2 + TAU * i / 200; rows.push([Math.cos(a), Math.sin(a)]); }
+    let a = Math.PI / 2, f = 1;
+    while (f > .004) {
+      const step = Math.min(.25, .0145 / Math.max(f, .03));
+      for (const h of todo.filter(h => h.f - UNDER >= f && ((h.a - a) % TAU + TAU) % TAU <= step)) { todo.splice(todo.indexOf(h), 1); rows.push(on(f, h.a), ...h.w, on(f, h.a)); }
+      a += step; f = Math.max(0, f - pitch * step / TAU); rows.push(on(f, a));
+    }
+    todo.sort((x, y) => y.f - x.f);                 // the line it closes in on comes last, and hides the ball
+    for (const h of todo) rows.push(c, ...h.w, c);
+    let p = lead(dens(rows, .006).p, TRAIL);
+    const T = dens(p, .1).T;
+    p = dens(p, Math.max(.0145, T / 23350)).p;
+    return { p, T: effort(p) };
+  }
   function rake({ items, lift, size }) {
     // A flat foot: the rows just under it bend down and pass at FLAT, or their sand buries it (seen on a real 2).
     // They stay straight where the ball goes in, so it still comes from close by and leaves no mark.
@@ -548,5 +580,5 @@ export const MSG = (() => {
   }
   const rowsOf = p => p.map(([x, y]) => [(Math.atan2(y, x) + TAU) % TAU, Math.min(1, Math.hypot(x, y))]);
   const ahead = rows => rowsOf(lead(dens(rows.map(([a, r]) => [Math.cos(a) * r, Math.sin(a) * r]), .006).p, TRAIL));
-  return { quick, row, ahead, loadFont, clean, path, sketch, sandPicture, liveSand, rowsOf, widestGap, sandCode: () => `const TRAIL=${TRAIL},BANK=${BANK},document={createElement:()=>new OffscreenCanvas(1,1)};${blur}\n${liveSand}` };
+  return { quick, ringed, row, ahead, loadFont, clean, path, sketch, sandPicture, liveSand, rowsOf, widestGap, sandCode: () => `const TRAIL=${TRAIL},BANK=${BANK},document={createElement:()=>new OffscreenCanvas(1,1)};${blur}\n${liveSand}` };
 })();

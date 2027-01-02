@@ -15,7 +15,7 @@ import { trace, filling } from './trace.js';
 import { helper } from './helper.js';
 
 const MIN_PER = .142;                       // see drawMins
-const BUILD = '20270101-j1';
+const BUILD = '20270101-k1';
 const $ = q => document.querySelector(q), $$ = q => [...document.querySelectorAll(q)];
 const sleep = ms => new Promise(ok => setTimeout(ok, ms));
 const count = n => n.toLocaleString();
