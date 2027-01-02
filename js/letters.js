@@ -419,7 +419,8 @@ export const MSG = (() => {
     return { ...(buried(items, out.p) <= buried(items, inn.p) + .015 ? out : inn), size: 1 };
   };
   // A picture in relief: `lift` says how far up the table each place pushes the rows. What is raised seems to stand out.
-  const relief = (lift, lines = []) => rake({ items: walks(lines), lift, size: 1 });
+  // `face` is cut in as well, but the rows do not bend round its feet: under a mouth that leaves a splash.
+  const relief = (lift, lines = [], face = []) => rake({ items: [...walks(face).map(w => Object.assign(w, { soft: true })), ...walks(lines)], lift, size: 1 });
   const rakeAll = made => rings && !made.lift ? { ...rakeOut(made.items, .05), size: made.size } : rake(made);
   // How much of the lines has sand lying in it at the end, from 0 to 1.
   function buried(items, p) {
@@ -499,7 +500,7 @@ export const MSG = (() => {
       }
       // Which row comes by here: on raised ground it is one from lower down.
       let v = y; if (lift) for (let i = 0; i < 16; i++) v = .3 * v + .7 * (y - lift(x, v));
-      return { w, x, y: v, feet: [[l - .03, x - .04], [x + .04, r + .03]].filter(f => f[1] - f[0] > .06) };
+      return { w, x, y: v, feet: w.soft ? [] : [[l - .03, x - .04], [x + .04, r + .03]].filter(f => f[1] - f[0] > .06) };
     });
     const bend = (u, v) => {
       let y = v;

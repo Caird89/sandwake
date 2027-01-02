@@ -9,7 +9,7 @@ import { LiveDraw, SLOTS } from './live.js';
 import { Deck } from './deck.js';
 import { patterns, use, freeNumber, OWN_FROM, OWN_TO, readSettings, writeSettings, bundle, unbundle, gone, linkedFile, linkFile, matchUp, SHARED } from './keep.js';
 import { findPeople, frameOn, portraitLines, fetched } from './portrait.js';
-import { portraitRelief, frameRelief, subjectRelief, badge } from './relief.js';
+import { raised, portraitRelief, frameRelief, subjectRelief, badge } from './relief.js';
 import { findSubject, tapSubject, frameSubject, subjectLines, subjectThere, got } from './subject.js';
 import { SHAPES, drawShape, fromSVG, fromPhoto } from './shapes.js';
 import { photoLines, grooves } from './photo.js';
@@ -18,7 +18,7 @@ import { trace, filling } from './trace.js';
 import { helper } from './helper.js';
 
 const MIN_PER = .142;                       // see drawMins
-const BUILD = '20270102-e1';
+const BUILD = '20270102-f1';
 const $ = q => document.querySelector(q), $$ = q => [...document.querySelectorAll(q)];
 const sleep = ms => new Promise(ok => setTimeout(ok, ms));
 const count = n => n.toLocaleString();
@@ -3255,8 +3255,9 @@ async function photoRows() {
       photoSide(bust() ? 'bust' : 'people'); const row = photoRow();
       if (row === false) hint('Too many letters for one row. Up to about 8 fit.', true);
       if (bust()) {
-        const lift = portraitRelief(photo.people, { zoom: photo.zoom, at: photo.at, low: row ? row.low : -1 }); if (!lift) throw new Error('The face is too small there. Zoom in on it.'); paintPhoto();
-        return MSG.rowsOf(MSG.relief(lift, row ? row.lines : []).p);
+        const see = { zoom: photo.zoom, at: photo.at, low: row ? row.low : -1 }, lift = portraitRelief(photo.people, { ...see, cut: true }); if (!lift) throw new Error('The face is too small there. Zoom in on it.'); paintPhoto();
+        // The head is raised, and the ball draws eyes, brows, nose and mouth on it: a dent alone hardly shows in real sand.
+        return MSG.rowsOf(MSG.relief(lift, row ? row.lines : [], raised(portraitLines(photo.people, { ...see, inner: true }), lift)).p);
       }
       const lines = portraitLines(photo.people, { zoom: photo.zoom, at: photo.at, low: row ? row.low : -1 });
       if (!lines.length) throw new Error('The face is outside the circle. Drag it back to the middle.');

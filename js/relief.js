@@ -2,7 +2,7 @@
 // the finder says everything is: a dome for the head, hair a little above it, then nose, eyes, lips and brows.
 import { OVAL, LID, UNDER, IRIS, BROW, LIP_UP, LIP_DOWN, dist } from './portrait.js';
 const M = 300, R = 1, TAU = Math.PI * 2;
-export function portraitRelief({ faces, hats = [], shades = [], hair, body, width, height }, { zoom = 1, at = [0, 0], low = -1 } = {}) {
+export function portraitRelief({ faces, hats = [], shades = [], hair, body, width, height }, { zoom = 1, at = [0, 0], low = -1, cut = false } = {}) {          // `cut`: eyes, brows and mouth are left for the ball to draw
   const k = 2 / Math.min(width, height) * zoom, to = q => [(q[0] - width / 2) * k - at[0], -(q[1] - height / 2) * k - at[1]], back = (x, y) => [(x + at[0]) / k + width / 2, -(y + at[1]) / k + height / 2];
   const H = new Float32Array(M * M), X = i => -R + 2 * R * (i % M) / (M - 1), Y = i => R - 2 * R * (i / M | 0) / (M - 1), px = 2 * R / (M - 1);
   const people = faces.map((f, n) => ({ hat: hats[n], dark: shades[n], f: f.map(to), h: dist(to(f[10]), to(f[152])) })).filter(({ h }) => h > .2).sort((a, b) => b.h - a.h); if (!people.length) return null;
@@ -27,6 +27,7 @@ export function portraitRelief({ faces, hats = [], shades = [], hair, body, widt
     // the same along a line
     const ridge = (line, w, z, end = null) => { const c = [0, 1].map(j => line.reduce((s, q) => s + q[j], 0) / line.length), r = Math.max(...line.map(q => dist(q, c))) + 3 * w * S; box(c, r, (x, y) => { let d = 9, t = 0; for (let i = 1; i < line.length; i++) { const [a, b] = line[i - 1], [e, g] = line[i], n = (e - a) ** 2 + (g - b) ** 2 || 1e-9, q = Math.max(0, Math.min(1, ((x - a) * (e - a) + (y - b) * (g - b)) / n)), l = Math.hypot(x - a - q * (e - a), y - b - q * (g - b)); if (l < d) { d = l; t = (i - 1 + q) / (line.length - 1); } } return z * S * Math.exp(-((d / (w * S)) ** 2)) * (end ? end(t) : 1); }); };
     ridge([168, 6, 197, 195, 5, 4, 1].map(P), .075, .26, t => .12 + .88 * t ** 1.3); bump(P(1), .07, .06, .08); bump(P(48), .055, .045, .09); bump(P(278), .055, .045, .09); ridge([97, 2, 326].map(P), .03, -.10);
+    if (cut) { for (const e of [0, 1]) bump(P(e ? 425 : 205), .15, .11, .08); bump(mid([152, 200]), .12, .08, .10); continue; }
     for (const e of [0, 1]) {
       const c = mid([...LID[e], ...UNDER[e]]), wide = dist(P(LID[e][0]), P(LID[e][8])) / S;
       if (dark) { const r = .20, o = P(IRIS[e]), w = Math.max(.6, Math.min(1, wide / Math.max(...[0, 1].map(j => dist(P(LID[j][0]), P(LID[j][8])) / S)))); ridge(Array.from({ length: 33 }, (_, i) => [0, 1].map(j => o[j] + S * r * (w * Math.cos(TAU * i / 32) * over[j] + Math.sin(TAU * i / 32) * up[j]))), .030, .20); bump(o, r * .6 * w, r * .6, -.10); continue; }
@@ -41,6 +42,8 @@ export function portraitRelief({ faces, hats = [], shades = [], hair, body, widt
   const out = soft(H, 1);
   return (x, y) => { const u = (x + R) / px, v = (R - y) / px; if (u < 0 || v < 0 || u > M - 1 || v > M - 1) return 0; const i = Math.min(M - 2, u | 0), j = Math.min(M - 2, v | 0), a = u - i, b = v - j, q = j * M + i; return .36 * Math.max(0, (out[q] * (1 - a) + out[q + 1] * a) * (1 - b) + (out[q + M] * (1 - a) + out[q + M + 1] * a) * b); };
 }
+// Where lines on the face end up once the rows have been pushed up under them.
+export const raised = (lines, lift) => lines.map(l => l.map(([x, y]) => [x, y + lift(x, y)]));
 // Closer than a line portrait: an eye has to be several rows tall.
 export function frameRelief({ faces, width, height, many }, other, words = false) {
   if (many || faces.length > 1) return other; const f = faces[0], h = dist(f[10], f[152]), unit = Math.min(width, height) / 2, k = (words ? .84 : 1.34) / h, c = [0, 1].map(j => f[10][j] * (words ? .39 : .64) + f[152][j] * (words ? .61 : .36));      // low, as the rows push it up

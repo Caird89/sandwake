@@ -112,7 +112,7 @@ export function edgeOf(f, M = 190, R = 1.02) {
 }
 
 // The portrait itself. `zoom` and `at` say which part of the photo fills the table.
-export function portraitLines({ faces, hats = [], shades = [], hair, body, width, height, cut }, { zoom = 1, at = [0, 0], low = -1 } = {}) {
+export function portraitLines({ faces, hats = [], shades = [], hair, body, width, height, cut }, { zoom = 1, at = [0, 0], low = -1, inner = false } = {}) {          // `inner`: only what is on the face, for cutting into a relief
   const k = 2 / Math.min(width, height) * zoom, to = q => [(q[0] - width / 2) * k - at[0], -(q[1] - height / 2) * k - at[1]], back = (x, y) => [(x + at[0]) / k + width / 2, -(y + at[1]) / k + height / 2];
   const RIM = .9, lines = [], spots = [];
   const near = q => { let d = 9; for (const s of spots) { const e = Math.abs(s[0] - q[0]); if (e < .2) d = Math.min(d, dist(s, q)); } return d; };
@@ -154,10 +154,11 @@ export function portraitLines({ faces, hats = [], shades = [], hair, body, width
     // ---- jaw, from one ear round the chin to the other, where hair does not hide it
     const ear = OVAL.indexOf(454), jaw = curve(OVAL.slice(ear - 1, OVAL.indexOf(234) + 2).map(P)); let run = []; const runs = [];
     for (const q of jaw) { if (covered(q)) { if (run.length) runs.push(run); run = []; } else run.push(q); } if (run.length) runs.push(run);
-    for (const r of runs) add(r, { room: full ? .085 : .068, least: .3 });
+    if (!inner) for (const r of runs) add(r, { room: full ? .085 : .068, least: .3 });
     if (hat) { const i = OVAL.indexOf(251), j = OVAL.indexOf(21); add(curve([...OVAL.slice(j), ...OVAL.slice(0, i + 1)].map(P).map(q => lift(q, .02))), { room: .085, touch: .045, least: .2 }); }       // the brim
   }
   if (!people.length) return [];
+  if (inner) return lines;
   const reach = (q, far) => people.some(({ f, h }) => dist(q, [(f[10][0] + f[152][0]) / 2, (f[10][1] + f[152][1]) / 2]) < far * h);
   const faceAt = q => people.some(({ f }) => inside(q, OVAL.map(i => f[i])));
   // ---- hair: first the outside, then the line where it meets the face
