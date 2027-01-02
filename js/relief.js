@@ -60,3 +60,13 @@ export function subjectRelief(picture, on, { zoom, at, detail = .5 }) {
   const H = soft(Float32Array.from(dome, (q, i) => m[i] ? .15 * q + (.01 + .05 * detail) * Math.max(-1.6, Math.min(1.6, (fine[i] - wide[i]) / sd)) * Math.min(1, e[i] / .06) : 0), 1);
   return (x, y) => { const u = Math.max(0, Math.min(M - 1.001, (x + R) / px)), w = Math.max(0, Math.min(M - 1.001, (R - y) / px)), i = u | 0, j = w | 0, a = u - i, b = w - j, q = j * M + i; return Math.max(0, (H[q] * (1 - a) + H[q + 1] * a) * (1 - b) + (H[q + M] * (1 - a) + H[q + M + 1] * a) * b); };
 }
+
+// Lines on a raised badge: a plate with rounded corners stands up round them, and they are cut into it. Gives the lines,
+// made to fit, and the shape of the plate.
+export function badge(lines) {
+  const xs = lines.flat().map(p => p[0]), ys = lines.flat().map(p => p[1]), w = (Math.max(...xs) - Math.min(...xs)) / 2, h = (Math.max(...ys) - Math.min(...ys)) / 2, c = [Math.max(...xs) - w, Math.max(...ys) - h], HIGH = .10;
+  const plate = s => [(w * s + .13) * 1.09, (h * s + .13) * 1.09], out = ([a, b]) => { let m = 0; for (let t = 0; t < TAU / 4; t += .05) { const x = Math.cos(t), y = Math.sin(t), q = (x ** 3 + y ** 3) ** (1 / 3); m = Math.max(m, Math.hypot(a * x / q, b * y / q + HIGH / 2)); } return m; };
+  let s = 1.25; while (s > .3 && out(plate(s)) > .93) s -= .01;
+  const [a, b] = plate(s), low = -HIGH / 2, edge = Math.min(a, b);
+  return { lines: lines.map(l => l.map(([x, y]) => [(x - c[0]) * s, (y - c[1]) * s + low + .085])), lift: (x, y) => { const e = (Math.abs(x / a) ** 3 + Math.abs((y - low) / b) ** 3) ** (1 / 3), q = 1 - Math.min(1, Math.max(0, (1 - e) * edge / .10)); return HIGH * Math.sqrt(1 - q * q); } };
+}

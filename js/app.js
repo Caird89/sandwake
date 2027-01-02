@@ -9,7 +9,7 @@ import { LiveDraw, SLOTS } from './live.js';
 import { Deck } from './deck.js';
 import { patterns, use, freeNumber, OWN_FROM, OWN_TO, readSettings, writeSettings, bundle, unbundle, gone, linkedFile, linkFile, matchUp, SHARED } from './keep.js';
 import { findPeople, frameOn, portraitLines, fetched } from './portrait.js';
-import { portraitRelief, frameRelief, subjectRelief } from './relief.js';
+import { portraitRelief, frameRelief, subjectRelief, badge } from './relief.js';
 import { findSubject, tapSubject, frameSubject, subjectLines, subjectThere, got } from './subject.js';
 import { SHAPES, drawShape, fromSVG, fromPhoto } from './shapes.js';
 import { photoLines, grooves } from './photo.js';
@@ -2780,6 +2780,7 @@ function logoWords(text) {
   }
   return best;
 }
+const badged = () => $('#swLogoBadge').classList.contains('on');
 const logoSeen = () => logo ? [...logo.lines.filter((_, i) => !logo.off.includes(i)), ...logo.words] : [];
 function logoFit() {                      // what is left fills the table, above the words
   const w = logoWords($('#logoWords').value), move = filling(logo.raw.filter((_, i) => !logo.off.includes(i)), w?.low ?? -1);
@@ -2813,7 +2814,7 @@ function logoSoon() {
   logoTimer = setTimeout(async () => {
     await sleep(20); if (mine !== logoTurn || work.source !== 'logo') return;
     try {
-      const { p, T } = MSG.sketch(logoSeen()), pic = MSG.sandPicture(p, 420), rows = MSG.rowsOf(p), minutes = Math.round(T * MIN_PER), name = logo.name;
+      const b = badged() && badge(logoSeen()), { p, T } = b ? MSG.relief(b.lift, b.lines) : MSG.sketch(logoSeen()), pic = MSG.sandPicture(p, 420), rows = MSG.rowsOf(p), minutes = Math.round(T * MIN_PER), name = logo.name;
       $('#logoPic').getContext('2d').drawImage(pic, 0, 0); $('#logoPic').classList.remove('hidden');
       logoItem = { id: `logo-${Date.now().toString(36)}`, made: Date.now(), name, minutes, timed: 2, img: pic.toDataURL('image/jpeg', .85), thr: rows.map(([t, r]) => `${t.toFixed(4)} ${r.toFixed(4)}`).join('\n') };
       Object.assign(work, { rows, sniff: null, sourceName: name, img: logoItem.img, design: `m:${logoItem.id}` });
@@ -2852,6 +2853,7 @@ $('#btnLogoUndo').addEventListener('click', () => { if (!logo) return; logo.off 
 $$('#logoLook button').forEach(b => b.addEventListener('click', () => { $$('#logoLook button').forEach(x => x.classList.toggle('on', x === b)); if (logo) { logo.look = b.dataset.n; logoTrace(); } }));
 const logoSize = () => { const v = +$('#logoDetail').value; $('#logoDetailVal').textContent = v < 34 ? 'Leave out' : v < 67 ? 'Some' : 'Keep'; };
 $('#logoDetail').addEventListener('input', logoSize); $('#logoDetail').addEventListener('change', logoTrace); logoSize();
+$('#swLogoBadge').addEventListener('click', () => { $('#swLogoBadge').classList.toggle('on', !badged()); logoSoon(); });
 let wordsTimer = null; $('#logoWords').addEventListener('input', () => { clearTimeout(wordsTimer); wordsTimer = setTimeout(() => { if (logo) logoFit(); }, 500); });
 $('#btnLogoSave').addEventListener('click', async () => {
   if (!logoItem) return;
@@ -3515,7 +3517,7 @@ function sandOf(points, settings, size = 420) {
   return sand.render();
 }
 
-function raked() { return ['message', 'draw', 'logo'].includes(work.source) || work.source === 'image' && !shaded() && !(bust() && ['portrait', 'subject'].includes(photoStyle())); }
+function raked() { return ['message', 'draw'].includes(work.source) || work.source === 'logo' && !badged() || work.source === 'image' && !shaded() && !(bust() && ['portrait', 'subject'].includes(photoStyle())); }
 function freeButtons() { showPulse(); $('#quickRow').classList.toggle('hidden', !raked()); for (const id of ['#btnUpload', '#btnUploadStart']) $(id).disabled = !deck.online || work.busy || !work.points?.length; for (const id of ['#sendCard', '#sendTurn']) $(id).classList.toggle('hidden', !work.points?.length && !work.busy); }
 // A free number, worked out again when the table tells what it holds, unless one was chosen by hand.
 let ownSpot = false;
