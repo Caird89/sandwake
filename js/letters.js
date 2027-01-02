@@ -387,7 +387,7 @@ export const MSG = (() => {
   }
   function path(text, o) {
     fine = o.fine; look = o.look; edge = o.border === 'none' ? 0 : .16;
-    return rakeAll(compose(text, o), [0, 0]);      // dead centre leaves the letters clearest (measured on eight messages)
+    return rakeAll(compose(text, o));
   }
   // One row of plain capitals as loose lines, to go under a logo. Null when it would be too small to read.
   function row(text, y, h) {
@@ -406,15 +406,29 @@ export const MSG = (() => {
   // Loose lines in table units, as drawn. Lines that touch become one part.
   let wider = false;                     // rake lines further apart: a third less time, and the lines show
   const quick = on => { wider = on; };
-  const sketch = lines => rakeAll({ items: walks(lines), lift: null, size: 1 });
   let rings = true;                      // false only to compare
   const ringed = on => { rings = on; };
-  const rakeAll = (made, end) => rings && !made.lift ? { ...rakeRound(made.items, end), size: made.size } : rake(made);
+  // Outwards the ball ends at the rim, out of the picture, so that is the way wherever it costs nothing. Near the edge
+  // the last rings can bury a line: then it goes inwards and the ball stays in the middle. Both are tried in sand to tell.
+  const sketch = lines => {
+    const items = walks(lines);
+    if (!rings) return rake({ items, lift: null, size: 1 });
+    const inn = rakeRound(items), out = rakeOut(items);
+    return { ...(buried(items, out.p) <= buried(items, inn.p) + .015 ? out : inn), size: 1 };
+  };
+  const rakeAll = made => rings && !made.lift ? { ...rakeOut(made.items), size: made.size } : rake(made);
+  // How much of the lines has sand lying in it at the end, from 0 to 1.
+  function buried(items, p) {
+    const W = 240, S = W / 2 - 6, sand = liveSand(W), seen = new Set(); let bad = 0;
+    for (const [x, y] of dens(p, .012).p) sand.move(x, y);
+    for (const w of items) for (const [x, y] of w) { const i = Math.round(W / 2 - y * S) * W + Math.round(W / 2 + x * S); if (!seen.has(i)) { seen.add(i); if (sand.h[i] > .55) bad++; } }
+    return seen.size ? bad / seen.size : 0;
+  }
   // Raked in rings from the rim inwards, always the same way round. Rows go to and fro, and in real sand each then
   // lands a little to one side of its neighbours, so they bunch in pairs. Rings lie even, leave a clean rim and bring
   // sand in from the edge. They close in on a line of the drawing, not on open sand, so the end does not show.
-  function rakeRound(items, end = null) {
-    let c = end || [0, 0], best = end ? 0 : .36;
+  function rakeRound(items) {
+    let c = [0, 0], best = .36;
     for (const w of items) for (const z of w) { const d = Math.hypot(...z); if (d < best) { best = d; c = z; } }
     // Ring f runs from the rim (1) to the point c (0): a circle of radius f whose middle moves over to c.
     const C = c[0] * c[0] + c[1] * c[1], on = (f, a) => [c[0] * (1 - f) + f * Math.cos(a), c[1] * (1 - f) + f * Math.sin(a)];
@@ -434,6 +448,28 @@ export const MSG = (() => {
     }
     todo.sort((x, y) => y.f - x.f);                 // the line it closes in on comes last, and hides the ball
     for (const h of todo) rows.push(c, ...h.w, c);
+    let p = lead(dens(rows, .006).p, TRAIL);
+    const T = dens(p, .1).T;
+    p = dens(p, Math.max(.0145, T / 23350)).p;
+    return { p, T: effort(p) };
+  }
+  // The same from the middle outwards, so the ball ends at the rim and not in the picture. A part is drawn once the
+  // rake is well past it, from its farthest point.
+  function rakeOut(items) {
+    const rows = [[0, 1], [0, 0]], pitch = wider ? .035 : .021;
+    const todo = items.map(w => {
+      let k = 0, f = -1; w.forEach((z, i) => { const g = Math.hypot(...z); if (g > f + 1e-6) { f = g; k = i; } });
+      return { w: [...w.slice(k), ...w.slice(0, k + 1)], f: Math.min(f + UNDER, .985), a: Math.atan2(w[k][1], w[k][0]) };
+    });
+    let a = Math.PI / 2, f = 0;
+    const at = b => [f * Math.cos(b), f * Math.sin(b)];
+    while (f < 1) {
+      const step = Math.min(.25, .0145 / Math.max(f, .03));
+      for (const h of todo.filter(h => h.f <= f && ((h.a - a) % TAU + TAU) % TAU <= step)) { todo.splice(todo.indexOf(h), 1); rows.push(at(h.a), ...h.w, at(h.a)); }
+      a += step; f = Math.min(1, f + pitch * step / TAU); rows.push(at(a));
+    }
+    for (let i = 1; i <= 200; i++) { const b = a + TAU * i / 200; for (const h of todo.filter(h => ((h.a - b) % TAU + TAU) % TAU <= TAU / 200)) { todo.splice(todo.indexOf(h), 1); rows.push(at(h.a), ...h.w, at(h.a)); } rows.push(at(b)); }
+    for (let i = 1; i <= 200; i++) { const b = a + TAU * i / 200; rows.push(at(b)); }
     let p = lead(dens(rows, .006).p, TRAIL);
     const T = dens(p, .1).T;
     p = dens(p, Math.max(.0145, T / 23350)).p;
@@ -571,7 +607,7 @@ export const MSG = (() => {
     g.putImageData(im, 0, 0);
     return c;
     };
-    return { feed, move, paint, render };
+    return { feed, move, paint, render, h };
   }
   function sandPicture(p, W) {
     const sand = liveSand(W);
