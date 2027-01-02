@@ -8,7 +8,7 @@ export const library = () => books ||= import(`${HOME}vision_bundle.mjs`).then(V
 export const fetched = () => !!tools;
 const ready = () => tools ||= (async () => {
   const { V, at, model } = await library(), base = f => ({ baseOptions: model(f), runningMode: 'IMAGE' }), mask = { outputConfidenceMasks: true, outputCategoryMask: false };
-  const face = await V.FaceLandmarker.createFromOptions(at, { ...base('face_landmarker.task'), numFaces: 6 });
+  const face = await V.FaceLandmarker.createFromOptions(at, { ...base('face_landmarker.task'), numFaces: 6, minFaceDetectionConfidence: .65, minFacePresenceConfidence: .65 });
   const hair = await V.ImageSegmenter.createFromOptions(at, { ...base('hair_segmenter.tflite'), ...mask });
   const body = await V.ImageSegmenter.createFromOptions(at, { ...base('selfie_segmenter.tflite'), ...mask });
   return { face, hair, body };
