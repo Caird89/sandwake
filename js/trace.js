@@ -115,6 +115,16 @@ export function follow(m, W) {
   return out.map(p => ({ p: p.map(i => [i % W, i / W | 0]), a: p[0], b: p.at(-1) }));
 }
 
+// A ring with no loose ends whose edge runs in and out.
+function toothed(bones, cells, m, d, W, H) {
+  const B = new Uint8Array(W * H).fill(1); for (const { p } of bones) for (const [x, y] of p) B[y * W + x] = 0;
+  const e = depth(B, W, H), rim = []; for (const i of cells) if (d[i] <= 1) rim.push(e[i]);
+  const mean = rim.reduce((a, b) => a + b, 0) / rim.length, off = Math.sqrt(rim.reduce((a, b) => a + (b - mean) ** 2, 0) / rim.length) / mean;
+  const ends = new Map(); for (const b of bones) for (const k of [b.a, b.b]) ends.set(k, (ends.get(k) || 0) + 1);
+  const loose = bones.filter(b => b.a !== b.b && (ends.get(b.a) === 1 || ends.get(b.b) === 1)).reduce((t, b) => t + long(b.p), 0), all = bones.reduce((t, b) => t + long(b.p), 0);
+  return loose < .25 * all && off > .08;
+}
+
 // The edge of a shape, `inset` cells in, as closed lines (marching squares).
 function rims(d, W, H, inset) {
   const next = new Map(), pt = (x, y, k) => { const v = (a, b) => { const p = d[a[1] * W + a[0]], q = d[b[1] * W + b[0]], t = (inset - p) / (q - p || 1e-6); return [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; };
@@ -190,13 +200,45 @@ function halves({ ink, W, H, px, ground }) {
   if (off(a, b) < .04) return null;
   const one = new Uint8Array(W * H), two = new Uint8Array(W * H); let n = 0;
   for (const i of at) { const v = way(i); if (v && off(v, a) < off(v, b)) { one[i] = 1; n++; } else two[i] = 1; }
-  if (n < at.length * .1 || n > at.length * .9) return null;
+  if (n < at.length * .03 || n > at.length * .97) return null;
   // Where the two touch, the blend between them makes scraps: each goes to the side it lies against.
   for (const [m, o] of [[one, two], [two, one]]) { let all = 0; const c = parts({ ink: m, W, H }); for (const q of c) all += q.length; for (const q of c) if (q.length < all * .05 && q.some(i => o[i - 1] || o[i + 1] || o[i - W] || o[i + W])) for (const i of q) { m[i] = 0; o[i] = 1; } }
   const reach = m => { const c = []; for (const i of at) if (m[i]) c.push(i / W | 0); return [c[c.length * .06 | 0], c[c.length * .94 | 0]]; };
   const A = reach(one), B = reach(two), over = Math.min(A[1], B[1]) - Math.max(A[0], B[0]);
   if (over > .3 * Math.min(A[1] - A[0], B[1] - B[0])) return null;
   return A[0] < B[0] ? [one, two] : [two, one];
+}
+
+// The same by where things stand: letters in a row under, or over, all the rest. For logos in a single colour.
+function underName({ ink, W, H }) {
+  const c = parts({ ink, W, H }).filter(p => p.length > 24).map(p => { let a = 1e9, b = 1e9, e = 0, f = 0; for (const i of p) { const x = i % W, y = i / W | 0; a = Math.min(a, x); e = Math.max(e, x); b = Math.min(b, y); f = Math.max(f, y); } return { p, x0: a, x1: e, y0: b, y1: f, h: f - b, w: e - a }; });
+  for (const flip of [1, -1]) {
+    const by = [...c].sort((a, b) => flip * (a.y0 + a.y1 - b.y0 - b.y1));
+    for (let k = 1; k <= by.length - 3; k++) {
+      const em = by.slice(0, k), row = by.slice(k), gap = flip > 0 ? Math.min(...row.map(r => r.y0)) - Math.max(...em.map(r => r.y1)) : Math.min(...em.map(r => r.y0)) - Math.max(...row.map(r => r.y1));
+      if (gap < 4) continue;
+      const tall = row.map(r => r.h).sort((a, b) => b - a), h = tall[Math.min(1, tall.length - 1)], eh = Math.max(...em.map(r => r.y1)) - Math.min(...em.map(r => r.y0));
+      const full = Math.max(...row.map(r => r.y1)) - Math.min(...row.map(r => r.y0)), big = row.filter(r => r.h > .5 * h);
+      if (h > .6 * eh || full > 1.6 * h || big.length < 3 || big.some(r => r.w > 2.2 * h)) continue;
+      const m = [em, row].map(l => { const o = new Uint8Array(W * H); for (const r of l) for (const i of r.p) o[i] = 1; return o; });
+      return flip > 0 ? m : [m[1], m[0]];
+    }
+  }
+  return null;
+}
+
+// Letters as large as they can be in a band of the table, from `y0` up to `y1`; `tall` stretches them upwards.
+function band(cells, W, y0, y1, tall) {
+  let a = 1e9, b = 1e9, e = 0, f = 0; for (const c of cells) for (const i of c) { const x = i % W, y = i / W | 0; a = Math.min(a, x); e = Math.max(e, x); b = Math.min(b, y); f = Math.max(f, y); }
+  const half = Math.sqrt(Math.max(.01, .88 * .88 - Math.max(Math.abs(y0), Math.abs(y1)) ** 2)), k = Math.min(2 * half / (e - a || 1), (y1 - y0) / (f - b || 1)), up = Math.min(tall, (y1 - y0) / ((f - b || 1) * k)), mx = (a + e) / 2, my = (b + f) / 2;
+  return { k, map: ([x, y]) => [(x - mx) * k, (y0 + y1) / 2 - (y - my) * k * up] };
+}
+// The words of a name, by the gaps between its letters.
+function words(cells, W) {
+  const c = cells.map(p => { let a = 1e9, e = 0, b = 1e9, f = 0; for (const i of p) { const x = i % W, y = i / W | 0; a = Math.min(a, x); e = Math.max(e, x); b = Math.min(b, y); f = Math.max(f, y); } return { p, a, e, h: f - b }; }).sort((x, y) => x.a - y.a), tall = Math.max(...c.map(q => q.h));
+  const out = [[c[0].p]]; let end = c[0].e;
+  for (const q of c.slice(1)) { if (q.a - end > .24 * tall) out.push([]); out.at(-1).push(q.p); end = Math.max(end, q.e); }
+  return out;
 }
 
 // How to move lines, already in table units, so that they fill the table down to `low`.
@@ -208,19 +250,36 @@ export function filling(list, low = -1) {
 
 // `look`: auto, middle or edge. `detail` 0 to 1: how small a part may be and still be kept.
 export function trace(picture, { look = 'auto', detail = .5, swap = false } = {}, whole = false) {
-  const ink = inkOf(picture, swap), { W, H } = ink, both = halves(ink), out = [], dabs = []; let left = 0;
+  const ink = inkOf(picture, swap), { W, H } = ink, both = halves(ink) || underName(ink), out = [], dabs = []; let left = 0, noName = false;
   const specks = m => parts({ ink: m, W, H }).filter(c => c.length > 24);
   const dots = (l, flip) => [l.flat().filter((_, i) => i % 9 === 0).map(i => [i % W, (i / W | 0) * flip])];
   const jobs = [];
   if (both) {
     const [top, low] = both.map(specks);
+    // What shares the name's colour but stands well above its letters belongs to the emblem, like the handle of an umbrella.
+    if (low.length > 3) {
+      const b = low.map(c => { let y0 = 1e9, y1 = 0; for (const i of c) { const y = i / W | 0; y0 = Math.min(y0, y); y1 = Math.max(y1, y); } return { c, y0, y1 }; }), base = b.map(q => q.y1).sort((a, c) => a - c)[b.length >> 1], tall = b.map(q => q.y1 - q.y0).sort((a, c) => a - c)[b.length >> 1];
+      for (const q of b) if (q.y1 < base - 1.15 * tall && q.y1 - q.y0 > .5 * tall) { low.splice(low.indexOf(q.c), 1); top.push(q.c); }
+    }
     if (top.length && low.length) {
       // Where to part them, so that neither is starved.
       const T = dots(top, 1); let best = -1e9, pick = null;
       // A name as wide as the table is still low: a little taller, its a, e and s stay open.
       for (const tall of [1, 1.2, 1.4]) { const L = dots(low, -tall);
-      for (let y = -.5; y <= .3; y += .05) { const t = place(T, { r: .86, low: y + .075 }), l = place(L, { r: .9, low: -y + .075 }); if (!(t.k > 0 && l.k > 0)) continue; const v = Math.log(t.k) + 1.2 * Math.log(l.k) + .8 * Math.log(tall); if (v > best) { best = v; pick = [t, { k: l.k, map: ([x, y]) => { const [a, b] = l.map([x, -y * tall]); return [a, -b]; } }]; } } }
+      for (let y = -.5; y <= .3; y += .05) { const t = place(T, { r: .86, low: y + .075 }), l = place(L, { r: .9, low: -y + .075 }); if (!(t.k > 0 && l.k > 0)) continue; const v = Math.log(t.k) + (low.length < 6 ? .7 : 1.2) * Math.log(l.k) + .8 * Math.log(tall); if (v > best) { best = v; pick = [t, { k: l.k, map: ([x, y]) => { const [a, b] = l.map([x, -y * tall]); return [a, -b]; } }]; } } }
       if (pick) jobs.push([top, pick[0]], [low, pick[1]]);
+      // Letters need to be about .2 across to be read in sand. In two rows they can be larger; if that is still too
+      // small they are left out altogether, for a few stray pieces say less than none.
+      const size = (l, k) => { const v = l.map(c => { let a = 1e9, e = 0, b = 1e9, f = 0; for (const i of c) { const x = i % W, y = i / W | 0; a = Math.min(a, x); e = Math.max(e, x); b = Math.min(b, y); f = Math.max(f, y); } return Math.hypot(e - a, f - b) * k; }).sort((a, b) => a - b); return v[v.length >> 1]; };
+      const letters = low.length > 2 && Math.max(...low.map(c => c.length)) < .6 * low.reduce((t, c) => t + c.length, 0);
+      if (pick && letters && size(low, pick[1].k) < .2) {
+        const w = words(low, W), n = w.map(l => l.length), all = low.length; let cut = 0, best = 1e9, got = 0;
+        for (let k = 1; k < w.length; k++) { got += n[k - 1]; if (Math.abs(2 * got - all) < best) { best = Math.abs(2 * got - all); cut = k; } }
+        const rows = cut ? [w.slice(0, cut).flat(), w.slice(cut).flat()] : null, set = rows && [band(rows[0], W, -.42, -.17, 1.5), band(rows[1], W, -.78, -.53, 1.5)];
+        jobs.length = 0;
+        if (set && rows.every((r, i) => size(r, set[i].k) >= .19)) jobs.push([top, place(T, { r: .86, low: -.05 })], [rows[0], set[0]], [rows[1], set[1]]);
+        else { jobs.push([top, null]); noName = true; }
+      }
     }
   }
   if (!jobs.length) jobs.push([specks(ink.ink), null]);
@@ -256,7 +315,9 @@ export function trace(picture, { look = 'auto', detail = .5, swap = false } = {}
     for (const i of cells) deep = Math.max(deep, d[i]);
     const bones = follow(thin(m.slice(), W, H), W), mids = bones.flatMap(b => b.p.map(([x, y]) => d[y * W + x])).sort((a, b) => a - b);
     wide = 2 * (mids[mids.length >> 1] || deep) * u;
-    const edge = look === 'edge' || look === 'auto' && (wide > .21 || 2 * deep * u > .34 && 2 * deep * u > wide * 2.2);
+    // A line down the middle says nothing of a shape whose width keeps changing (a bolt), or of teeth round a ring (a gear).
+    const swells = wide > .12 && mids.length > 9 && mids[mids.length * .9 | 0] > 3 * mids[mids.length * .1 | 0];
+    const edge = look === 'edge' || look === 'auto' && (wide > .21 || 2 * deep * u > .34 && 2 * deep * u > wide * 2.2 || swells || wide > .15 && toothed(bones, cells, m, d, W, H));
     if (edge) {
       const { fill, marks } = inner ? { fill: [], marks: [] } : within(cells, m, ink, taken);
       for (const c of fill) {
@@ -275,6 +336,13 @@ export function trace(picture, { look = 'auto', detail = .5, swap = false } = {}
     let keep = bones.filter(b => { const free = [b.a, b.b].filter(e => ends.get(e) === 1).length; if (free !== 1 || b.a === b.b) return true;
       const hub = ends.get(b.a) === 1 ? b.p.at(-1) : b.p[0]; return b.p.length > Math.max(5, 1.35 * d[hub[1] * W + hub[0]]); });
     if (!keep.length) keep = bones;
+    // Short and thick, like the lowest bar of a chart: thinning leaves next to nothing of it.
+    if (keep.reduce((t, b) => t + long(b.p), 0) * u < .1 && across(cells) * u > .15) {
+      let x = 0, y = 0, xx = 0, yy = 0, xy = 0; const n = cells.length; for (const i of cells) { x += i % W; y += i / W | 0; } x /= n; y /= n;
+      for (const i of cells) { const a = i % W - x, b = (i / W | 0) - y; xx += a * a; yy += b * b; xy += a * b; }
+      const t = Math.abs(xx - yy) < .08 * (xx + yy) && Math.abs(xy) < .04 * (xx + yy) ? Math.PI / 2 : Math.atan2(2 * xy, xx - yy) / 2, r = Math.max(.03 / u, Math.sqrt(3 * Math.max(xx, yy) / n) - .042 / u), v = [Math.cos(t) * r, Math.sin(t) * r];
+      out.push([[x - v[0], y - v[1]], [x, y], [x + v[0], y + v[1]]]); continue;
+    }
     // Where a line joins another, thinning dents the one that runs through. It is drawn straight across again.
     const hubs = new Map(); for (const b of keep) if (b.a !== b.b) { hubs.set(b.a, [...(hubs.get(b.a) || []), b]); hubs.set(b.b, [...(hubs.get(b.b) || []), b]); }
     for (const [e, l] of hubs) {
@@ -348,5 +416,5 @@ export function trace(picture, { look = 'auto', detail = .5, swap = false } = {}
   }
   // Too much of an emblem had no room: start again from its outline.
   if (!whole && tight.size) { let had = 0; for (const l of tight) had += long(l); if (had && held / had < .72) return trace(picture, { look, detail, swap }, true); }
-  return { lines: kept.map(p => simpler(p, .0015)), left, close: shut, crowded: whole };
+  return { lines: kept.map(p => simpler(p, .0015)), left, close: shut, crowded: whole, noName };
 }

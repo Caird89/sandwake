@@ -2797,7 +2797,7 @@ function logoTrace() {                    // find the lines again; what was tapp
   try {
     const t = trace(logo.picture, { look: logo.look, detail: $('#logoDetail').value / 100 });
     Object.assign(logo, { raw: t.lines, off: [] });
-    $('#logoSays').textContent = 'Tap a line to remove it. Tap it again to bring it back.' + (t.left ? ` ${t.left === 1 ? 'One part was' : `${t.left} parts were`} too small and left out.` : '') + (t.crowded ? ' This emblem has finer detail than the ball can draw, so you get its outline and the lines that fit.' : '');
+    $('#logoSays').textContent = 'Tap a line to remove it. Tap it again to bring it back.' + (t.left ? ` ${t.left === 1 ? 'One part was' : `${t.left} parts were`} too small and left out.` : '') + (t.noName ? ' The small words were left out: letters that size cannot be read in sand. You can add words underneath below.' : '') + (t.crowded ? ' This emblem has finer detail than the ball can draw, so you get its outline and the lines that fit.' : '');
   } catch (e) { Object.assign(logo, { raw: [], off: [] }); $('#logoSays').textContent = e.message; }
   logoFit();
 }
