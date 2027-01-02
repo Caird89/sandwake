@@ -387,7 +387,7 @@ export const MSG = (() => {
   }
   function path(text, o) {
     fine = o.fine; look = o.look; edge = o.border === 'none' ? 0 : .16;
-    return rakeAll(compose(text, o));
+    return rakeAll(compose(text, o), [0, 0]);      // dead centre leaves the letters clearest (measured on eight messages)
   }
   // One row of plain capitals as loose lines, to go under a logo. Null when it would be too small to read.
   function row(text, y, h) {
@@ -409,12 +409,12 @@ export const MSG = (() => {
   const sketch = lines => rakeAll({ items: walks(lines), lift: null, size: 1 });
   let rings = true;                      // false only to compare
   const ringed = on => { rings = on; };
-  const rakeAll = made => rings && !made.lift ? { ...rakeRound(made.items), size: made.size } : rake(made);
+  const rakeAll = (made, end) => rings && !made.lift ? { ...rakeRound(made.items, end), size: made.size } : rake(made);
   // Raked in rings from the rim inwards, always the same way round. Rows go to and fro, and in real sand each then
   // lands a little to one side of its neighbours, so they bunch in pairs. Rings lie even, leave a clean rim and bring
   // sand in from the edge. They close in on a line of the drawing, not on open sand, so the end does not show.
-  function rakeRound(items) {
-    let c = [0, 0], best = .36;
+  function rakeRound(items, end = null) {
+    let c = end || [0, 0], best = end ? 0 : .36;
     for (const w of items) for (const z of w) { const d = Math.hypot(...z); if (d < best) { best = d; c = z; } }
     // Ring f runs from the rim (1) to the point c (0): a circle of radius f whose middle moves over to c.
     const C = c[0] * c[0] + c[1] * c[1], on = (f, a) => [c[0] * (1 - f) + f * Math.cos(a), c[1] * (1 - f) + f * Math.sin(a)];
