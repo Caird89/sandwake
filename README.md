@@ -14,7 +14,7 @@ An app for HoMedics Drift sand tables, over Bluetooth. There is no account and n
 
 - **167 designs** made for this table, and it plays the ones that came with it
 - **Write a message in the sand**. Each letter gets the room it needs, in capitals, small letters or Cyrillic
-- **Portraits:** choose a photo of up to four people and it draws their hair, eyes, nose, smile, hats and sunglasses, with a name underneath if you like. One face can also be sculpted, like a bust under the sand. The photo never leaves your phone
+- **Portraits:** choose a photo of up to four people and it draws their hair, eyes, nose, smile, hats and sunglasses, with a name underneath if you like. Or sculpted, like a bust lying under the sand. The photo never leaves your phone
 - **Photos:** in any other photo it finds the main thing, a pet, a car or a cup, and draws its outline and strongest lines. Tap to choose something else, zoom, move it, then touch it up by hand
 - **Draw** with your finger, rub lines out, and open your drawings and messages again to change them. Or make shapes from spirals, petals and curves
 - **Quicker, with raked lines:** a third less time, with a background like a raked garden

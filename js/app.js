@@ -9,8 +9,8 @@ import { LiveDraw, SLOTS } from './live.js';
 import { Deck } from './deck.js';
 import { patterns, use, freeNumber, OWN_FROM, OWN_TO, readSettings, writeSettings, bundle, unbundle, gone, linkedFile, linkFile, matchUp, SHARED } from './keep.js';
 import { findPeople, frameOn, portraitLines, fetched } from './portrait.js';
-import { portraitRelief, frameRelief } from './relief.js';
-import { findSubject, tapSubject, frameSubject, subjectLines, got } from './subject.js';
+import { portraitRelief, frameRelief, subjectRelief } from './relief.js';
+import { findSubject, tapSubject, frameSubject, subjectLines, subjectThere, got } from './subject.js';
 import { SHAPES, drawShape, fromSVG, fromPhoto } from './shapes.js';
 import { photoLines, grooves } from './photo.js';
 import { MSG, effort } from './letters.js';
@@ -3199,7 +3199,7 @@ function photoPick(style) {
   $$('#photoStyle button').forEach(x => x.classList.toggle('on', x.dataset.style === style));
   $('#photoLineKnobs').classList.toggle('hidden', shaded()); $('#photoShadeKnobs').classList.toggle('hidden', !shaded());
   $('#photoTip').textContent = style === 'subject' ? 'Tap something else to add it, tap it again to take it away. Drag to move, pinch or slide to zoom.' : 'Drag to move it, pinch or slide to zoom.';
-  for (const id of ['#photoWordsRow', '#photoBust']) $(id).classList.toggle('hidden', style !== 'portrait'); $('#photoDetailRow').classList.toggle('hidden', style === 'portrait');
+  $('#photoWordsRow').classList.toggle('hidden', style !== 'portrait'); $('#photoBust').classList.toggle('hidden', style !== 'portrait' && style !== 'subject'); $('#photoDetailRow').classList.toggle('hidden', style === 'portrait');
 }
 // A portrait has a picture and a framing of its own; each style keeps where it was left.
 function photoSide(side) {
@@ -3272,6 +3272,10 @@ async function photoRows() {
     }
     if (photo.things) {
       photoSide('thing'); if (!photo.things.length) throw new Error('Nothing stands out there. Tap the thing you want drawn.');
+      if (bust()) {
+        const at = [photo.at[0], photo.at[1] + .06], see = { ...how(), at };                  // low, as the rows push it up
+        photo.lines = []; paintPhoto(); return MSG.rowsOf(MSG.relief(subjectRelief(photo.pic, subjectThere(photo.pic, photo.things, see), see)).p);
+      }
       const lines = subjectLines(photo.pic, photo.things, how());
       if (!lines.length) throw new Error('It is outside the circle. Drag it back to the middle.');
       photo.lines = lines; paintPhoto(); return MSG.rowsOf(MSG.sketch(lines).p);
@@ -3511,7 +3515,7 @@ function sandOf(points, settings, size = 420) {
   return sand.render();
 }
 
-function raked() { return ['message', 'draw', 'logo'].includes(work.source) || work.source === 'image' && !shaded() && !(photoStyle() === 'portrait' && bust()); }
+function raked() { return ['message', 'draw', 'logo'].includes(work.source) || work.source === 'image' && !shaded() && !(bust() && ['portrait', 'subject'].includes(photoStyle())); }
 function freeButtons() { showPulse(); $('#quickRow').classList.toggle('hidden', !raked()); for (const id of ['#btnUpload', '#btnUploadStart']) $(id).disabled = !deck.online || work.busy || !work.points?.length; for (const id of ['#sendCard', '#sendTurn']) $(id).classList.toggle('hidden', !work.points?.length && !work.busy); }
 // A free number, worked out again when the table tells what it holds, unless one was chosen by hand.
 let ownSpot = false;

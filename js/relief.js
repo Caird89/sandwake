@@ -46,3 +46,17 @@ export function frameRelief({ faces, width, height, many }, other, words = false
   if (many || faces.length > 1) return other; const f = faces[0], h = dist(f[10], f[152]), unit = Math.min(width, height) / 2, k = (words ? .84 : 1.34) / h, c = [0, 1].map(j => f[10][j] * (words ? .39 : .64) + f[152][j] * (words ? .61 : .36));      // low, as the rows push it up
   return { zoom: Math.min(8, k * unit), at: [(c[0] - width / 2) * k, -(c[1] - height / 2) * k] };
 }
+
+// A thing in relief: its outline puffed up like a cushion, with what is light or dark on it raised or hollowed a little.
+// `on` says how sure it is that a place belongs to the thing; `detail`, how much the surface shows.
+export function subjectRelief(picture, on, { zoom, at, detail = .5 }) {
+  const M = 300, R = 1, px = 2 * R / (M - 1), { width, height } = picture, k = 2 / Math.min(width, height) * zoom, c = document.createElement('canvas'); c.width = c.height = M; const g = c.getContext('2d', { willReadFrequently: true }), z = M / 2 * k; g.fillStyle = '#fff'; g.fillRect(0, 0, M, M); g.imageSmoothingQuality = 'high'; g.drawImage(picture, M / 2 - width * z / 2 - at[0] * M / 2, M / 2 - height * z / 2 + at[1] * M / 2, width * z, height * z);
+  const d = g.getImageData(0, 0, M, M).data, v = Float32Array.from({ length: M * M }, (_, i) => Math.cbrt((.3 * d[i * 4] + .59 * d[i * 4 + 1] + .11 * d[i * 4 + 2]) / 255));
+  const m = Uint8Array.from({ length: M * M }, (_, i) => { const x = -R + (i % M) * px, y = R - (i / M | 0) * px; return Math.hypot(x, y) < .97 && on(x, y) > .5 ? 1 : 0; });
+  const far = m => { const o = new Float32Array(M * M), D = Math.SQRT2; for (let i = 0; i < o.length; i++) o[i] = m[i] ? 1e6 : 0; for (let y = 1; y < M; y++) for (let x = 1; x < M - 1; x++) { const i = y * M + x; o[i] = Math.min(o[i], o[i - 1] + 1, o[i - M] + 1, o[i - M - 1] + D, o[i - M + 1] + D); } for (let y = M - 2; y >= 0; y--) for (let x = M - 2; x > 0; x--) { const i = y * M + x; o[i] = Math.min(o[i], o[i + 1] + 1, o[i + M] + 1, o[i + M + 1] + D, o[i + M - 1] + D); } return o.map(v => v * px); };
+  const soft = (a, r, w = null) => { for (const s of [1, M, 1, M]) { const b = a; a = b.map((_, i) => { let t = 0, n = 0; for (let q = -r; q <= r; q++) { const j = i + q * s, z = b[j]; if (z !== undefined && (!w || w[j])) { t += z; n++; } } return n ? t / n : 0; }); } return a; };
+  const dome = far(m).map(d => { const q = 1 - Math.min(1, d / .30); return Math.sqrt(Math.max(0, 1 - q * q)); }), fine = soft(v, 3, m), wide = soft(v, 20, m), e = far(m);
+  let s = 0, n = 0; for (let i = 0; i < v.length; i++) if (m[i]) { s += (fine[i] - wide[i]) ** 2; n++; } const sd = Math.sqrt(s / n) || 1;
+  const H = soft(Float32Array.from(dome, (q, i) => m[i] ? .15 * q + (.01 + .05 * detail) * Math.max(-1.6, Math.min(1.6, (fine[i] - wide[i]) / sd)) * Math.min(1, e[i] / .06) : 0), 1);
+  return (x, y) => { const u = Math.max(0, Math.min(M - 1.001, (x + R) / px)), w = Math.max(0, Math.min(M - 1.001, (R - y) / px)), i = u | 0, j = w | 0, a = u - i, b = w - j, q = j * M + i; return Math.max(0, (H[q] * (1 - a) + H[q + 1] * a) * (1 - b) + (H[q + M] * (1 - a) + H[q + M + 1] * a) * b); };
+}

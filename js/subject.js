@@ -40,6 +40,9 @@ export function frameSubject({ width, height }, things) {
   return { zoom, at: [(c[0] - width / 2) * k, -(c[1] - height / 2) * k] };
 }
 
+// How sure it is that a place on the table belongs to the things chosen.
+export function subjectThere({ width, height }, things, { zoom, at }) { const k = 2 / Math.min(width, height) * zoom, f = all(things); return (x, y) => f(((x + at[0]) / k + width / 2) / width, (-(y + at[1]) / k + height / 2) / height); }
+
 export function subjectLines(picture, things, { zoom = 1, at = [0, 0], detail = .5 } = {}) {
   const { width, height } = picture, k = 2 / Math.min(width, height) * zoom, back = (x, y) => [(x + at[0]) / k + width / 2, -(y + at[1]) / k + height / 2], f = all(things), on = (x, y) => { const [u, v] = back(x, y); return f(u / width, v / height); };
   const edge = []; let spots = [];
