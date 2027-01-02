@@ -2459,15 +2459,15 @@ let galItems = null;
 let galLoading = null;
 // Where each design belongs, and which ones are two versions of the same thing.
 const GROUPS = [
-  ['Animals', 'temple-elephant ram mountain-ram wild-horse fox lion tiger great-owl night-owl eagle peacock hummingbird howling-wolf bear sleeping-fox rubber-duck frog elephant-and-balloon cat-and-moon night-cat two-swans penguin dinosaur butterfly dragonfly bumblebee coiled-snake hare stag moose snail swallow'],
-  ['Sea', 'spiral-shell octopus seahorse sea-turtle little-turtle two-koi whale-tail dolphin crab jellyfish nautilus great-wave surf beach-sunset tall-ship sailboat lighthouse anchor kraken loon turtle-from-above tide'],
-  ['Flowers', 'rose blossom lotus-wheel golden-bloom sunflower tree-of-life bonsai'],
+  ['Animals', 'temple-elephant ram mountain-ram wild-horse fox lion tiger great-owl night-owl eagle peacock hummingbird howling-wolf bear sleeping-fox rubber-duck frog elephant-and-balloon cat-and-moon night-cat two-swans penguin dinosaur butterfly dragonfly bumblebee coiled-snake hare stag moose snail swallow owl-and-moon'],
+  ['Sea', 'spiral-shell octopus seahorse sea-turtle little-turtle two-koi whale-tail dolphin crab jellyfish nautilus great-wave surf beach-sunset tall-ship sailboat lighthouse anchor kraken loon turtle-from-above tide happy-whale'],
+  ['Flowers', 'rose blossom lotus-wheel golden-bloom sunflower tree-of-life bonsai tulips'],
   ['Love', 'love-tree two-birds linked-hearts forever heart-mandala echo-of-a-heart heartbeat'],
   ['Patterns', 'mandala lotus-mandala sun-mandala eight-point-star rose-window dahlia kaleidoscope celtic-wreath labyrinth vortex pinwheel whirling-square whirling-triangle two-stones hill-map silk woven-petals triangles-in-triangles flowsnake trefoil-knot yin-yang honeycomb'],
   ['Places', 'skyline castle volcano mountain-lake palm-island campsite desert-cactus moonlit-dunes balanced-stones mushroom-house canoe pines'],
   ['Sky', 'sun-and-moon rocket astronaut ringed-planet crescent-moon hot-air-balloon paper-plane good-morning-sun'],
-  ['Seasons', 'maple-leaf snow-crystal snowman christmas-tree pumpkin'],
-  ['Things', 'guitar music steam-train old-car bicycle hourglass hockey pineapple chess-king chess-queen chess-knight coffee-cup compass-rose giant-eye feather'],
+  ['Seasons', 'maple-leaf snow-crystal snowman christmas-tree pumpkin acorn'],
+  ['Things', 'guitar music steam-train old-car bicycle hourglass hockey pineapple chess-king chess-queen chess-knight coffee-cup compass-rose giant-eye feather potted-cactus lantern'],
   ['Legends', 'dragon phoenix medusa forest-king skull'],
 ].map(([n, ids]) => [n, ids.split(' ')]);
 const BOLD_OF = { 'temple-elephant': 'elephant-bold', 'great-owl': 'owl-bold' };
