@@ -416,7 +416,7 @@ export const MSG = (() => {
     const inn = rakeRound(items), out = rakeOut(items);
     return { ...(buried(items, out.p) <= buried(items, inn.p) + .015 ? out : inn), size: 1 };
   };
-  const rakeAll = made => rings && !made.lift ? { ...rakeOut(made.items), size: made.size } : rake(made);
+  const rakeAll = made => rings && !made.lift ? { ...rakeOut(made.items, .05), size: made.size } : rake(made);
   // How much of the lines has sand lying in it at the end, from 0 to 1.
   function buried(items, p) {
     const W = 240, S = W / 2 - 6, sand = liveSand(W), seen = new Set(); let bad = 0;
@@ -455,10 +455,13 @@ export const MSG = (() => {
   }
   // The same from the middle outwards, so the ball ends at the rim and not in the picture. A part is drawn once the
   // rake is well past it, from its farthest point.
-  function rakeOut(items) {
+  // A small loop, such as an o, is begun as high up as it can be: a mark low on one made it a p in real sand.
+  function rakeOut(items, high = 0) {
     const rows = [[0, 1], [0, 0]], pitch = wider ? .035 : .021;
     const todo = items.map(w => {
       let k = 0, f = -1; w.forEach((z, i) => { const g = Math.hypot(...z); if (g > f + 1e-6) { f = g; k = i; } });
+      const xs = w.map(z => z[0]), loop = w.every((z, i) => i + 3 >= w.length || Math.hypot(z[0] - w[i + 3][0], z[1] - w[i + 3][1]) > .01);      // it never turns back on itself
+      if (high && loop && Math.max(...xs) - Math.min(...xs) < .5) w.forEach((z, i) => { if (Math.hypot(...z) > f - high && z[1] > w[k][1] + 1e-6) k = i; });
       return { w: [...w.slice(k), ...w.slice(0, k + 1)], f: Math.min(f + UNDER, .985), a: Math.atan2(w[k][1], w[k][0]) };
     });
     let a = Math.PI / 2, f = 0;
