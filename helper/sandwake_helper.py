@@ -17,7 +17,8 @@ PAGES = ["https://caird89.github.io"] + [p for p in os.environ.get("SANDWAKE_PAG
 HOME = Path(os.environ.get("SANDWAKE_HOME") or Path(__file__).resolve().parent)
 NOTES = HOME / "table.json"
 TALK, HEAR = "ffe9", "ffe4"
-IS_TABLE = re.compile(r"^KS\d{6,}$")
+IS_TABLE = re.compile(r"^KS\d{6,}|drift|homedics|sandscape", re.I)
+HOMES = ("ffe0", "ffe5")                       # what such a table offers, for one that does not say its name
 log = logging.getLogger("sandwake")
 
 
@@ -33,6 +34,12 @@ def last_table():
         return None
 
 
+class NotHere(RuntimeError):
+    def __init__(self, heard):
+        super().__init__("The helper cannot find the table. If a phone is connected to it, disconnect that first.")
+        self.heard = heard
+
+
 class Table:
     """The link itself. One at a time."""
 
@@ -40,18 +47,21 @@ class Table:
         self.heard, self.gone, self.client, self.half = heard, gone, None, b""
 
     async def link(self):
-        mine, near = last_table(), set()
+        mine, near, maybe = last_table(), {}, []
 
         def wanted(device, adv):
             name = adv.local_name or device.name or ""
-            if name:
-                near.add(name)
-            return bool(IS_TABLE.match(name)) or device.address == mine
+            offers = [u[4:8] if u.endswith("-0000-1000-8000-00805f9b34fb") else u[:8] for u in adv.service_uuids or []]
+            near[device.address] = [name or near.get(device.address, [""])[0], offers, adv.rssi]
+            if any(u in HOMES for u in offers) and device.address not in [d.address for d in maybe]:
+                maybe.append(device)
+            return bool(IS_TABLE.search(name)) or device.address == mine
 
-        device = await BleakScanner.find_device_by_filter(wanted, timeout=12)
+        device = await BleakScanner.find_device_by_filter(wanted, timeout=12) or (maybe[0] if maybe else None)
         if not device:
-            log.info("no table nearby, heard %s named devices", len(near))
-            raise RuntimeError("The helper cannot find the table. If a phone is connected to it, disconnect that first.")
+            heard = sorted(near.values(), key=lambda n: -n[2])[:15]
+            log.info("no table nearby, heard %s devices: %s", len(near), heard)
+            raise NotHere(heard)
         self.client = BleakClient(device, disconnected_callback=lambda _: self.gone(), timeout=15)
         await self.client.connect()
         chars = [c for s in self.client.services for c in s.characteristics]
@@ -138,7 +148,8 @@ class Desk:
             name = await table.link()
         except Exception as why:
             log.info("no link: %r", why)
-            say(t="no", why=str(why) if isinstance(why, RuntimeError) else "The helper could not reach the table.")
+            say(t="no", why=str(why) if isinstance(why, RuntimeError) else "The helper could not reach the table.",
+                near=getattr(why, "heard", None), detail=repr(why))
             await asyncio.sleep(.3)
             return await ws.close()
         log.info("linked to %s", name)
