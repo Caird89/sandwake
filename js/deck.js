@@ -4,7 +4,16 @@ import { say, read, reply, never, asHex, Ear, hexOf, LIST_ROOM, TOPIC, ANSWER } 
 import { pages } from './route.js';
 import { viaHelper } from './helper.js';
 
-const rest = ms => new Promise(done => setTimeout(done, ms));
+// Behind another tab a browser lets a page's timers go off once a second at most, and an upload of hundreds of short
+// waits took three times as long. A worker's timers are left alone.
+let clock = null, waits = 0; const due = new Map();
+const rest = ms => new Promise(done => {
+  if (globalThis.document?.hidden) try {
+    if (!clock) { clock = new Worker(URL.createObjectURL(new Blob(['onmessage=e=>setTimeout(()=>postMessage(e.data[0]),e.data[1])'], { type: 'text/javascript' }))); clock.onmessage = e => { due.get(e.data)?.(); due.delete(e.data); }; }
+    due.set(++waits, done); clock.postMessage([waits, ms]); return;
+  } catch { /* an ordinary timer, then */ }
+  setTimeout(done, ms);
+});
 const short = id => `0000${id}-0000-1000-8000-00805f9b34fb`;
 const TALK = 'ffe9', HEAR = 'ffe4', HOMES = ['ffe0', 'ffe5', 'fff0', 'ffb0', 'ff00', 'ffe1', 'ffe4', 'ffe9'];
 const LAST = 'sandwake-table', PAGE_WAY = 'sandwake-page-way';
