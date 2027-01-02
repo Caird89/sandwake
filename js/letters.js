@@ -415,7 +415,7 @@ export const MSG = (() => {
     const items = walks(lines);
     if (tone) return { ...rakeOut(items, 0, tone), size: 1 };
     if (!rings) return rake({ items, lift: null, size: 1 });
-    const inn = rakeRound(items), out = rakeOut(items);
+    const inn = rakeRound(items), out = rakeOut(items, .05);
     return { ...(buried(items, out.p) <= buried(items, inn.p) + .015 ? out : inn), size: 1 };
   };
   // A picture in relief: `lift` says how far up the table each place pushes the rows. What is raised seems to stand out.
