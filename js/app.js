@@ -1247,7 +1247,7 @@ function filterPatterns() {
     card.querySelectorAll('.tile').forEach(t => {
       const [also, alsoKey] = (t.dataset.also || '|').split('|');
       const text = `${t.querySelector('.nm').textContent} ${t.dataset.slot || ''} ${also} ${t.dataset.group || ''}`.toLowerCase();
-      const hit = text.includes(q) && (q !== '' || patTab !== 'fav' || t.querySelector('.heart').classList.contains('on') || hearts.has(alsoKey))
+      const hit = !('only' in t.dataset && (q !== '' || patTab !== 'new' || newGroup !== 'Just added')) && text.includes(q) && (q !== '' || patTab !== 'fav' || t.querySelector('.heart').classList.contains('on') || hearts.has(alsoKey))
         && (q !== '' || patTab !== 'new' || newGroup === 'All' || (newGroup === 'Just added' ? 'fresh' in t.dataset : t.dataset.group === newGroup));
       t.classList.toggle('hidden', !hit);
       if (hit) n++;
@@ -2490,8 +2490,9 @@ function renderNew() {
       t.dataset.group = name;
       if (it.group === 'Jan 2') { t.dataset.fresh = ''; t.querySelector('.id').textContent = `New, ${minsOf(it)} min`; }
       if (b) { t.dataset.also = `${b.name}|g:${b.id}`; t.querySelector('.id').textContent = `${it.minutes} min, 2 versions`; }
-      if (b?.group === 'Jan 2' && it.group !== 'Jan 2') { t.dataset.fresh = ''; t.querySelector('.id').textContent = `New bold version, ${minsOf(b)} min`; }
       kids.push(t);
+      // A new bold version of an older design has a picture of its own, shown only among what was just added.
+      if (b?.group === 'Jan 2' && it.group !== 'Jan 2') { const n = galTile(b, viewDesign); Object.assign(n.dataset, { group: name, fresh: '', only: '' }); n.querySelector('.id').textContent = `New, ${minsOf(b)} min`; kids.push(n); }
     }
   }
   $('#newGrid').replaceChildren(...kids);

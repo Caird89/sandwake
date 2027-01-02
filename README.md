@@ -13,12 +13,12 @@ An app for HoMedics Drift sand tables, over Bluetooth. There is no account and n
 <p align="center"><img src="art/photo.jpg" width="300" alt="A photo of a cat on one side, and the same cat as lines in sand on the other"></p>
 
 - **180 designs** made for this table, and it plays the ones that came with it
-- **Write a message in the sand**. Each letter gets the room it needs, in capitals, small letters or Cyrillic
+- **Write a message in the sand**. Each letter gets the room it needs, in capitals, small letters or Cyrillic, or cut into a raised badge
 - **Portraits:** choose a photo of up to four people and it draws their hair, eyes, nose, smile, hats and sunglasses, with a name underneath if you like. Or sculpted, like a bust lying under the sand. The photo never leaves your phone
 - **Photos:** in any other photo it finds the main thing, a pet, a car or a cup, and draws its outline and strongest lines. Tap to choose something else, zoom, move it, then touch it up by hand
 - **Draw** with your finger, rub lines out, and open your drawings and messages again to change them. Or make shapes from spirals, petals and curves
 - **Quicker, with raked lines:** a third less time, with a background like a raked garden
-- **Logo maker:** a flat logo or icon becomes clean grooves. Tap away what you do not want and add words underneath
+- **Logo maker:** a flat logo or icon becomes clean grooves. Tap away what you do not want, add words underneath, or stand it on a raised badge
 - **Light:** any colour, fading, breathing, a heartbeat, or following music
 - **Evening:** dims the light, slows the ball and stops at bedtime
 - **Ready by a set time:** a picture is drawn ahead of time and finished when you get up, when guests arrive or at midnight
