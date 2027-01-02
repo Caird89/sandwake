@@ -9,6 +9,7 @@ import { LiveDraw, SLOTS } from './live.js';
 import { Deck } from './deck.js';
 import { patterns, use, freeNumber, OWN_FROM, OWN_TO, readSettings, writeSettings, bundle, unbundle, gone, linkedFile, linkFile, matchUp, SHARED } from './keep.js';
 import { findPeople, frameOn, portraitLines, fetched } from './portrait.js';
+import { portraitRelief, frameRelief } from './relief.js';
 import { findSubject, tapSubject, frameSubject, subjectLines, got } from './subject.js';
 import { SHAPES, drawShape, fromSVG, fromPhoto } from './shapes.js';
 import { photoLines, grooves } from './photo.js';
@@ -17,7 +18,7 @@ import { trace, filling } from './trace.js';
 import { helper } from './helper.js';
 
 const MIN_PER = .142;                       // see drawMins
-const BUILD = '20270102-c1';
+const BUILD = '20270102-d1';
 const $ = q => document.querySelector(q), $$ = q => [...document.querySelectorAll(q)];
 const sleep = ms => new Promise(ok => setTimeout(ok, ms));
 const count = n => n.toLocaleString();
@@ -2462,15 +2463,15 @@ let galLoading = null;
 // Where each design belongs, and which ones are two versions of the same thing.
 const GROUPS = [
   ['Animals', 'temple-elephant ram mountain-ram wild-horse fox lion tiger great-owl night-owl eagle peacock hummingbird howling-wolf bear sleeping-fox rubber-duck frog elephant-and-balloon cat-and-moon night-cat two-swans penguin dinosaur butterfly dragonfly bumblebee coiled-snake hare stag moose snail swallow owl-and-moon'],
-  ['Sea', 'spiral-shell octopus seahorse sea-turtle little-turtle two-koi whale-tail dolphin crab jellyfish nautilus great-wave surf beach-sunset tall-ship sailboat lighthouse anchor kraken loon turtle-from-above tide happy-whale'],
+  ['Sea', 'spiral-shell octopus seahorse sea-turtle little-turtle two-koi whale-tail dolphin crab jellyfish nautilus great-wave surf beach-sunset tall-ship sailboat lighthouse anchor kraken loon turtle-from-above tide happy-whale two-dolphins'],
   ['Flowers', 'rose blossom lotus-wheel golden-bloom sunflower tree-of-life bonsai tulips'],
   ['Love', 'love-tree two-birds linked-hearts forever heart-mandala echo-of-a-heart heartbeat'],
   ['Patterns', 'mandala lotus-mandala sun-mandala eight-point-star rose-window dahlia kaleidoscope celtic-wreath labyrinth vortex pinwheel whirling-square whirling-triangle two-stones hill-map silk woven-petals triangles-in-triangles flowsnake trefoil-knot yin-yang honeycomb'],
   ['Places', 'skyline castle volcano mountain-lake palm-island campsite desert-cactus moonlit-dunes balanced-stones mushroom-house canoe pines'],
-  ['Sky', 'sun-and-moon rocket astronaut ringed-planet crescent-moon hot-air-balloon paper-plane good-morning-sun'],
+  ['Sky', 'sun-and-moon rocket astronaut ringed-planet crescent-moon hot-air-balloon paper-plane good-morning-sun cratered-moon saturn'],
   ['Seasons', 'maple-leaf snow-crystal snowman christmas-tree pumpkin acorn'],
   ['Things', 'guitar music steam-train old-car bicycle hourglass hockey pineapple chess-king chess-queen chess-knight coffee-cup compass-rose giant-eye feather potted-cactus lantern'],
-  ['Legends', 'dragon phoenix medusa forest-king skull'],
+  ['Legends', 'dragon phoenix medusa forest-king skull dreamer'],
 ].map(([n, ids]) => [n, ids.split(' ')]);
 const BOLD_OF = { 'temple-elephant': 'elephant-bold', 'great-owl': 'owl-bold' };
 const boldOf = it => galItems?.find(x => x.id === (BOLD_OF[it.id] || `${it.id}-bold`)) || null;
@@ -3192,19 +3193,20 @@ fileSpot.addEventListener('drop', e => openFile(e.dataTransfer.files[0]));
 pickFile.addEventListener('change', () => openFile(pickFile.files[0]));
 // The photo being turned into sand: the picture, which part of it fills the table, and the lines found in it.
 let photo = null, photoSoon = 0, photoAuto = false;
-const photoPad = $('#photoPad'), photoStyle = () => $('#photoStyle .on').dataset.style, shaded = () => photoStyle() === 'shade';
+const photoPad = $('#photoPad'), photoStyle = () => $('#photoStyle .on').dataset.style, shaded = () => photoStyle() === 'shade', bust = () => $('#photoBust .on').dataset.style === 'bust';
+const photoFrame = () => { const words = !!photoRow(), f = frameOn(photo.people, words); return bust() ? frameRelief(photo.people, f, words) : f; };
 function photoPick(style) {
   $$('#photoStyle button').forEach(x => x.classList.toggle('on', x.dataset.style === style));
   $('#photoLineKnobs').classList.toggle('hidden', shaded()); $('#photoShadeKnobs').classList.toggle('hidden', !shaded());
   $('#photoTip').textContent = style === 'subject' ? 'Tap something else to add it, tap it again to take it away. Drag to move, pinch or slide to zoom.' : 'Drag to move it, pinch or slide to zoom.';
-  $('#photoWordsRow').classList.toggle('hidden', style !== 'portrait'); $('#photoDetailRow').classList.toggle('hidden', style === 'portrait');
+  for (const id of ['#photoWordsRow', '#photoBust']) $(id).classList.toggle('hidden', style !== 'portrait'); $('#photoDetailRow').classList.toggle('hidden', style === 'portrait');
 }
 // A portrait has a picture and a framing of its own; each style keeps where it was left.
 function photoSide(side) {
   if (photo.side === side) return;
   (photo.left ||= {})[photo.side] = { zoom: photo.zoom, at: photo.at }; photo.side = side;
-  photo.pic = side === 'people' ? photo.people.picture || photo.whole : photo.whole;
-  Object.assign(photo, photo.left[side] || (side === 'people' ? frameOn(photo.people, !!photoRow()) : side === 'thing' ? frameSubject(photo.whole, photo.things) : { zoom: 1, at: [0, 0] })); showZoom();
+  photo.pic = side === 'people' || side === 'bust' ? photo.people.picture || photo.whole : photo.whole;
+  Object.assign(photo, photo.left[side] || (side === 'people' || side === 'bust' ? photoFrame() : side === 'thing' ? frameSubject(photo.whole, photo.things) : { zoom: 1, at: [0, 0] })); showZoom();
 }
 // One row under the faces, as large as fits. False if there are too many letters.
 function photoRow() {
@@ -3248,8 +3250,13 @@ async function photoRows() {
       else if (!mine.people) hint('No face found, so this is the main thing in the photo');
     }
     if (photo.people) {
-      photoSide('people'); const row = photoRow(), lines = portraitLines(photo.people, { zoom: photo.zoom, at: photo.at, low: row ? row.low : -1 });
+      photoSide(bust() ? 'bust' : 'people'); const row = photoRow();
       if (row === false) hint('Too many letters for one row. Up to about 8 fit.', true);
+      if (bust()) {
+        const lift = portraitRelief(photo.people, { zoom: photo.zoom, at: photo.at, low: row ? row.low : -1 }); if (!lift) throw new Error('The face is too small there. Zoom in on it.'); paintPhoto();
+        return MSG.rowsOf(MSG.relief(lift, row ? row.lines : []).p);
+      }
+      const lines = portraitLines(photo.people, { zoom: photo.zoom, at: photo.at, low: row ? row.low : -1 });
       if (!lines.length) throw new Error('The face is outside the circle. Drag it back to the middle.');
       photo.lines = [...lines, ...(row ? row.lines : [])]; paintPhoto();
       return MSG.rowsOf(MSG.sketch(photo.lines).p);
@@ -3330,8 +3337,9 @@ $$('#photoStyle button').forEach(b => b.addEventListener('click', () => {
 }));
 onSlide('#photoDetail', '#photoDetailVal', percent, photoAgain);
 let photoHad = false; $('#photoWords').addEventListener('input', () => { clearTimeout(photoSoon); photoSoon = setTimeout(() => {
-  if (!photo?.people) return; const has = !!photoRow(); if (has !== photoHad && photo.side === 'people') { Object.assign(photo, frameOn(photo.people, has)); showZoom(); } photoHad = has; photoAgain(); }, 500); });
+  if (!photo?.people) return; const has = !!photoRow(); if (has !== photoHad) { delete photo.left?.people; delete photo.left?.bust; if (photo.side !== 'whole' && photo.side !== 'thing') { Object.assign(photo, photoFrame()); showZoom(); } } photoHad = has; photoAgain(); }, 500); });
 photoPick('portrait');
+$$('#photoBust button').forEach(b => b.addEventListener('click', () => { $$('#photoBust button').forEach(x => x.classList.toggle('on', x === b)); photoAgain(); }));
 const photoMoved = () => {                // never so far that the photo leaves the middle of the circle
   const { pic, at } = photo, s = Math.min(pic.width, pic.height); [pic.width, pic.height].forEach((n, i) => { const most = n / s * photo.zoom; at[i] = Math.max(-most, Math.min(most, at[i])); });
   photo.lines = []; paintPhoto(); photoAgain();
@@ -3503,7 +3511,7 @@ function sandOf(points, settings, size = 420) {
   return sand.render();
 }
 
-function raked() { return ['message', 'draw', 'logo'].includes(work.source) || work.source === 'image' && $('#photoStyle .on').dataset.style !== 'shade'; }
+function raked() { return ['message', 'draw', 'logo'].includes(work.source) || work.source === 'image' && !shaded() && !(photoStyle() === 'portrait' && bust()); }
 function freeButtons() { showPulse(); $('#quickRow').classList.toggle('hidden', !raked()); for (const id of ['#btnUpload', '#btnUploadStart']) $(id).disabled = !deck.online || work.busy || !work.points?.length; for (const id of ['#sendCard', '#sendTurn']) $(id).classList.toggle('hidden', !work.points?.length && !work.busy); }
 // A free number, worked out again when the table tells what it holds, unless one was chosen by hand.
 let ownSpot = false;

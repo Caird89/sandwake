@@ -418,6 +418,8 @@ export const MSG = (() => {
     const inn = rakeRound(items), out = rakeOut(items);
     return { ...(buried(items, out.p) <= buried(items, inn.p) + .015 ? out : inn), size: 1 };
   };
+  // A picture in relief: `lift` says how far up the table each place pushes the rows. What is raised seems to stand out.
+  const relief = (lift, lines = []) => rake({ items: walks(lines), lift, size: 1 });
   const rakeAll = made => rings && !made.lift ? { ...rakeOut(made.items, .05), size: made.size } : rake(made);
   // How much of the lines has sand lying in it at the end, from 0 to 1.
   function buried(items, p) {
@@ -630,5 +632,5 @@ export const MSG = (() => {
   }
   const rowsOf = p => p.map(([x, y]) => [(Math.atan2(y, x) + TAU) % TAU, Math.min(1, Math.hypot(x, y))]);
   const ahead = rows => rowsOf(lead(dens(rows.map(([a, r]) => [Math.cos(a) * r, Math.sin(a) * r]), .006).p, TRAIL));
-  return { quick, ringed, row, ahead, loadFont, clean, path, sketch, sandPicture, liveSand, rowsOf, widestGap, sandCode: () => `const TRAIL=${TRAIL},BANK=${BANK},document={createElement:()=>new OffscreenCanvas(1,1)};${blur}\n${liveSand}` };
+  return { quick, ringed, relief, row, ahead, loadFont, clean, path, sketch, sandPicture, liveSand, rowsOf, widestGap, sandCode: () => `const TRAIL=${TRAIL},BANK=${BANK},document={createElement:()=>new OffscreenCanvas(1,1)};${blur}\n${liveSand}` };
 })();

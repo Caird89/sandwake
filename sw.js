@@ -1,7 +1,7 @@
 // Keeps a copy so the app opens without internet. Online it always takes the newest file,
 // so nobody is stuck on an old version. Other apps' copies on this address are left alone.
-const BUILD = '20270102-c1', MINE = 'sandwake-', SHELF = MINE + BUILD, FACES = MINE + 'faces-1';      // the face finder is large and never changes, so it is fetched once
-const CORE = ['./', 'style.css', 'app.webmanifest', 'logo.svg', ...['app', 'deck', 'words', 'route', 'shapes', 'letters', 'keep', 'live', 'trace', 'photo', 'portrait', 'subject', 'helper'].map(n => `js/${n}.js`),
+const BUILD = '20270102-d1', MINE = 'sandwake-', SHELF = MINE + BUILD, FACES = MINE + 'faces-1';      // the face finder is large and never changes, so it is fetched once
+const CORE = ['./', 'style.css', 'app.webmanifest', 'logo.svg', ...['app', 'deck', 'words', 'route', 'shapes', 'letters', 'keep', 'live', 'trace', 'photo', 'portrait', 'subject', 'relief', 'helper'].map(n => `js/${n}.js`),
   'fonts/ComicRelief-Bold.ttf', 'sounds/heart-stethoscope.wav', 'sounds/heart-close.wav', 'gallery/index.json', 'gallery/level.thr'];
 
 oninstall = e => { skipWaiting(); e.waitUntil(caches.open(SHELF).then(s => Promise.allSettled(CORE.map(async f => { const r = await fetch(f, { cache: 'no-cache' }); if (r.ok) await s.put(f, r); })))); };
